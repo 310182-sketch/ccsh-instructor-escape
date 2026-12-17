@@ -37,6 +37,19 @@
     #game-action { width: 100%; margin: 0; padding: 13px; border-radius: 11px; color: #173c30; background: #d4ecae; font-size: 15px; font-weight: 800 }
     #game-action:hover, #game-action:focus-visible { background: #e6f8c6 }
     .game-controls { margin: 14px 0 0; color: #bdd2c7; font-size: 12px; line-height: 1.6; text-align: center }
+    .room-setup { margin-top: 20px; padding-top: 16px; border-top: 1px solid #ffffff2b }
+    .room-setup h2 { margin: 0 0 8px; color: #fff7ce; font-size: 16px }
+    .room-setup p { margin: 0 0 10px; color: #c9ded0; font-size: 12px; line-height: 1.5 }
+    .room-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+    .room-inputs label { color: #d9ecd8; font-size: 11px }
+    .room-inputs input { display: block; width: 100%; min-width: 0; margin-top: 4px; padding: 9px; border: 1px solid #a9c9af55; border-radius: 8px; background: #0b2926; color: white; font: inherit; user-select: text }
+    .room-buttons { display: flex; gap: 8px; margin-top: 10px }
+    .room-buttons button { flex: 1; background: #ffffff20; font-size: 13px; font-weight: 700 }
+    .room-error { min-height: 1.3em; margin: 8px 0 0 !important; color: #ffd4aa !important }
+    #room-hud { margin-top: 9px; padding-top: 8px; border-top: 1px solid #ffffff24; font-size: 12px }
+    #room-hud strong { color: #fff7ce; letter-spacing: 1px }
+    #room-hud button { pointer-events: auto; padding: 4px 7px; margin: 4px 4px 0 0; font-size: 11px }
+    #room-network { margin: 5px 0 0; color: #c9ded0; font-size: 11px; line-height: 1.4 }
     .playing footer, .playing select { display: none }
     .air aside, .air #pad, .air select, .air header, .air #hint, #angle { display: none }
     .air #angle { display: block; position: fixed; z-index: 4; top: 8px; right: 10px; background: #153a37; color: #fff }
@@ -71,6 +84,15 @@
       .air .tag { padding: 1px 2px; font-size: 10px }
       .tag:nth-last-child(9), .tag:nth-last-child(5), .tag:nth-last-child(2) { writing-mode: vertical-rl }
     }
+    @media (max-height: 650px) {
+      .game-card { padding: 19px 22px }
+      #game-overlay-message { margin: 8px 0 12px; font-size: 13px; line-height: 1.4 }
+      .game-steps { margin-bottom: 10px }
+      .game-controls { margin-top: 8px; font-size: 11px; line-height: 1.4 }
+      .room-setup { margin-top: 11px; padding-top: 9px }
+      .room-setup p { margin-bottom: 7px }
+      .room-buttons { margin-top: 7px }
+    }
   </style>
 </head>
 <body>
@@ -82,8 +104,14 @@
   <section id="game-hud" aria-label="遊戲狀態" aria-live="polite">
     <div class="hud-kicker">校園任務</div>
     <div class="hud-row"><span>收集進度</span><strong id="game-progress">0 / 3</strong></div>
+    <div class="hud-row"><span>所在樓層</span><strong id="game-floor">1 樓</strong></div>
     <div class="hud-row"><span>教官狀態</span><strong id="game-alert">巡邏中</strong></div>
-    <p id="game-objective">收集三個物品，然後回到校門。</p>
+    <p id="game-objective">收集物品，其中一個在忠孝樓 3 樓。</p>
+    <div id="room-hud" hidden>
+      房間 <strong id="room-code-display"></strong>
+      <div><button id="room-copy" type="button">複製房號</button><button id="room-leave" type="button">離開房間</button></div>
+      <p id="room-network">連線中</p>
+    </div>
   </section>
   <footer>
     <button id="mode" type="button">鳥瞰</button>
@@ -99,10 +127,20 @@
     <div class="game-card">
       <p class="game-kicker">CCSH / 校園挑戰</p>
       <h1 id="game-overlay-title">躲避教官</h1>
-      <p id="game-overlay-message">收集三個黃色發光物品，再回到校門！黃色扇形是教官的視野，變紅代表他正在追你。</p>
+      <p id="game-overlay-message">收集三個黃色發光物品，再回到校門！其中一個在忠孝樓 3 樓。黃色扇形是教官的視野，變紅代表他正在追你。</p>
       <div class="game-steps" aria-label="遊戲玩法"><span>探索校園</span><span>躲避教官</span><span>收集物品</span></div>
-      <button id="game-action" type="button">開始遊戲</button>
+      <button id="game-action" type="button">單人遊戲</button>
       <p class="game-controls">小地圖的黃點是物品<br>電腦：WASD 移動、拖曳環顧、Shift 快走<br>手機：方向鍵移動、拖曳環顧、長按快跑</p>
+      <div id="room-setup" class="room-setup">
+        <h2>線上多人</h2>
+        <p>最多四人合作，分享房號即可加入。</p>
+        <div class="room-inputs">
+          <label>暱稱<input id="room-name" maxlength="16" autocomplete="nickname" placeholder="玩家"></label>
+          <label>房號<input id="room-code-input" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="6 碼房號"></label>
+        </div>
+        <div class="room-buttons"><button id="room-create" type="button">建立房間</button><button id="room-join" type="button">加入房間</button></div>
+        <p id="room-error" class="room-error" role="status"></p>
+      </div>
     </div>
   </section>
   <script src="campus.js"></script>

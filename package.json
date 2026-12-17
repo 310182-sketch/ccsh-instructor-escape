@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node tests/verify.cjs && node tests/plaza-test.cjs && node tests/track-test.cjs && node tests/game-test.cjs",
+    "test": "node tests/verify.cjs && node tests/plaza-test.cjs && node tests/track-test.cjs && node tests/game-test.cjs && node tests/multiplayer-test.cjs",
     "build": "esbuild src/main.js --bundle --minify --define:__CCSH_TEST__=false --outfile=campus.js",
-    "build:pages": "npm run build && node scripts/package-pages.cjs"
+    "build:pages": "npm run build && node scripts/package-pages.cjs",
+    "db:migrate": "node scripts/migrate-multiplayer.cjs"
   },
   "keywords": [],
   "author": "",
@@ -13,7 +14,11 @@
   "type": "commonjs",
   "dependencies": {
     "esbuild": "^0.28.2",
+    "pg": "^8.23.1",
     "playwright-core": "^1.66.0",
     "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3"
   }
 }

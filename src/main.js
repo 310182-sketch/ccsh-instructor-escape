@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {createGame} from './game.js'
+import {createUpperFloors} from './upper-floor.js'
+import {createRoom,joinRoom,syncRoom,leaveRoom} from './multiplayer.js'
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(69,1,.06,600),r=new T.WebGLRenderer({antialias:true})
 document.body.append(r.domElement)
 function resize(){r.setPixelRatio(Math.min(1.6,devicePixelRatio));r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
@@ -414,16 +416,33 @@ const gate=X(435)
 function front(u,y,z,w,h,d,c){box(gate+u,y,z,w,h,d,c)}
 function lettering(s,u,y,z,w,h,color){
  const c=document.createElement('canvas');c.width=1024;c.height=256
- if(s.length===1)c.width=256;const a=c.getContext('2d');a.fillStyle=color;a.font='bold 216px "Kaiti TC",serif';a.textAlign='center'
- Array.from(s).forEach((ch,i)=>a.fillText(ch,(i+.5)*c.width/s.length,206))
+ if(s.length===1)c.width=256;const a=c.getContext('2d');a.fillStyle=color;a.textAlign='center'
+ if(/^[A-Za-z ]+$/.test(s)){
+  a.font='bold 155px sans-serif';a.fillText(s,c.width/2,195,c.width-24)
+ }else{
+  a.font='bold 216px "Kaiti TC",serif'
+  Array.from(s).forEach((ch,i)=>a.fillText(ch,(i+.5)*c.width/s.length,206))
+ }
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace
  const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t,transparent:true}))
+ m.position.set(gate+u,y,z);scene.add(m)
+}
+// The street-corner photograph shows an inverted triangular mark; the fine
+// inner detail is represented schematically rather than traced from the photo.
+function cornerBadge(u,y,z){
+ const c=document.createElement('canvas');c.width=c.height=256
+ const a=c.getContext('2d');a.strokeStyle='#655140';a.lineJoin='round'
+ a.lineWidth=10;a.beginPath();a.moveTo(26,28);a.lineTo(230,28);a.lineTo(128,218);a.closePath();a.stroke()
+ a.lineWidth=5;a.beginPath();a.moveTo(66,64);a.lineTo(190,64);a.lineTo(128,176);a.closePath();a.stroke()
+ a.lineWidth=3;a.beginPath();a.moveTo(70,95);a.lineTo(186,95);a.moveTo(84,120);a.lineTo(172,120);a.stroke()
+ const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace
+ const m=new T.Mesh(new T.PlaneGeometry(1.47,1.42),new T.MeshBasicMaterial({map:t,transparent:true}))
  m.position.set(gate+u,y,z);scene.add(m)
 }
 // School banner baner1.jpg: the sign faces south, next to the east return.
 const cornerX=X(644),cornerZ=Z(363),graphite=0x525b66,pebble=0xd8cbb3
 function corner(u,y,v,w,h,d,c){box(cornerX+u,y,cornerZ+v,w,h,d,c)}
-corner(-7.9,7.68,.47,16.1,15.36,.76,0xa6a39b)
+corner(-7.9,7.68,.47,16.1,15.36,.76,0xc9cac4)
 for(const center of [-13.1,-3.1]){
  for(let k=0;k<4;k++){
   const y=3.7*k+2
@@ -431,19 +450,27 @@ for(const center of [-13.1,-3.1]){
   for(let j=-3;j<=3;j++)corner(center+j*.78,y,1.01,.048,2.08,.1,0xbebbb0)
   for(let j=0;j<3;j++)corner(center,y-.93+j*.16,1.12,5.1,.035,.08,graphite)
   corner(center,y+.57,1.04,5.1,.065,.1,light)
+  // Window sills repeat on every visible level, while the glazing stays recessed and dark.
+  corner(center,y-1.15,1.15,5.14,.11,.16,0xd3d3ca)
+  corner(center,y+1.14,1.14,5.14,.09,.16,0xbabcb5)
  }
- for(let j=-2;j<=2;j++)corner(center+j*1.28,7.42,1.08,.15,14.84,.52,graphite)
+ for(let j=-2;j<=2;j++)corner(center+j*1.28,7.42,1.08,.15,14.84,.52,0xc6c8c1)
 }
-for(const u of [-15.72,-10.3,-6,-.38])corner(u,7.72,1.04,.53,15.44,.85,0x90908c)
+for(const u of [-15.72,-10.3,-6,-.38])corner(u,7.72,1.04,.53,15.44,.85,0xd0d0c9)
 corner(-8.15,7.6,1.01,3.78,15.2,.41,pebble)
-corner(-8,15.21,1.03,16.55,.59,1,0xa7a59e)
+for(const u of [-10.01,-6.29])corner(u,7.61,1.24,.10,15.22,.08,graphite)
+corner(-8,15.21,1.03,16.55,.59,1,0xb5b5ae)
 for(let i=0;i<4;i++){
  const u=cornerX-8.15-gate,y=11.1-i*1.85
- lettering('家齊高中'[i],u+.045,y-.05,cornerZ+1.25,1.42,1.42,'#60482a')
- lettering('家齊高中'[i],u,y,cornerZ+1.27,1.42,1.42,'#d5ac55')
+ lettering('家齊高中'[i],u+.045,y-.05,cornerZ+1.25,1.42,1.42,'#3f332b')
+ lettering('家齊高中'[i],u,y,cornerZ+1.27,1.42,1.42,'#826b4d')
 }
-lettering('▽',cornerX-8.15-gate,13.52,cornerZ+1.26,1.66,1.55,'#886d32')
-lettering('Chia Chi',cornerX-8.15-gate,12.66,cornerZ+1.28,1.87,.38,'#886d32')
+cornerBadge(cornerX-8.15-gate,13.52,cornerZ+1.27)
+lettering('CHIA CHI',cornerX-8.15-gate,12.66,cornerZ+1.28,1.87,.38,'#655140')
+// A small rooftop frame is visible in the street-corner photo; placement is approximate.
+for(const u of [-12,-9,-6])corner(u,15.85,-1.25,.10,1.05,.10,graphite)
+corner(-9,16.35,-1.25,6.2,.11,.12,graphite)
+for(const u of [-11,-9,-7])corner(u,16.31,-1.22,1.78,.12,1.05,solar)
 block(cornerX-8,cornerZ+.72,16,1.5)
 for(let k=0;k<4;k++){
  const v=2+3.7*k
@@ -483,13 +510,14 @@ for(const u of [-12,-6,-1.25,10]){
  front(u,4,50,.65,8,1,light);block(gate+u,50,.65,1)
 }
 for(const y of [3.45,7.45])front(-6,y,40,12,.4,19,light)
-front(-9,8.9,51.05,18,2.6,.15,0x464449)
+front(-9,8.9,51.05,18,2.6,.15,0x454e56)
 for(let j=0;j<7;j++)front(-.3-j*2.88,8.9,51.2,.48,2.6,.38,stone)
 for(const y of [7.65,8.48,9.31,10.1,11.62])front(-9,y,51.42,18.3,.18,1,light)
 front(-9,10.87,51.3,18,1.38,.5,light)
 lettering('家齊高中',-7.6,10.86,51.63,8.3,1.31,'#342064')
 for(let j=0;j<17;j++)front(-10.1+j*.59,11.96,50.86,.18,.19,2.67,0xb49c75)
-for(const y of [7.65,8.48,9.31,10.1])front(-9,y,51.84,18.35,.13,.42,0xcbbda4)
+for(const y of [7.65,8.48,9.31,10.1])front(-9,y,51.84,18.35,.13,.42,0x737774)
+for(const y of [8.29,9.12,9.91])front(-9,y,51.58,17.8,.028,.035,0x859396)
 for(const u of [-17.8,-12,-6,-.21])front(u,8.91,51.54,.21,2.56,.62,light)
 for(let j=0;j<2;j++){
  front(-8.5+j*2.22,12.63,49.8,1.28,.78,.68,white)
@@ -1031,6 +1059,7 @@ for(const i of [...views.keys()].sort((a,b)=>Number(b>=32)-Number(a>=32)))picker
 picker.onchange=()=>{
  const [title,a,b,c,d,h]=views[+picker.value]
  lookout=h||0;x=a;z=b;yaw=c;pitch=d
+ upper.setActor(playerActor,x,z,elevation(x,z))
  if(topView)toggle()
  picker.selectedIndex=0;picker.blur()
 }
@@ -1061,6 +1090,7 @@ function toggle(){if(game.state().phase==='playing')return;topView=!topView;docu
 mode.onclick=toggle
 document.querySelectorAll('footer button:not(#mode)').forEach((b,i)=>b.onclick=()=>{
  lookout=0;[x,z,yaw,pitch]=[[gate,77,0,.27],[-2,26,0,.04],[0,-15,0,.25],[36,4,-Math.PI/2,.23]][i]
+ upper.setActor(playerActor,x,z,elevation(x,z))
  if(topView)toggle()
 })
 onkeydown=e=>{keys[e.code]=true;if(e.code==='KeyM'&&!e.repeat)toggle()}
@@ -1076,33 +1106,139 @@ el.onlostpointercapture=()=>drag=null
 el.onpointermove=e=>{if(drag&&!topView){
  yaw-=(e.clientX-drag[0])*.005;pitch=T.MathUtils.clamp(pitch-(e.clientY-drag[1])*.005,-1.3,1.3);drag=[e.clientX,e.clientY]}}
 function free(u,v){return Math.abs(u)<98&&v>-79&&v<81&&!walls.some(([i,j,w,d,diag])=>diag?Math.abs((u-i+v-j)*L)<w&&Math.abs((v-j-u+i)*L)<d:Math.abs(u-i)<w&&Math.abs(v-j)<d)}
+const upper=createUpperFloors({scene,groundFree:free,groundHeight:elevation})
+const playerActor=upper.createActor(x,z,elevation(x,z))
 const gameProgress=document.querySelector('#game-progress'),gameAlert=document.querySelector('#game-alert'),gameObjective=document.querySelector('#game-objective')
+const gameFloor=document.querySelector('#game-floor')
 const gameOverlay=document.querySelector('#game-overlay'),gameOverlayTitle=document.querySelector('#game-overlay-title'),gameOverlayMessage=document.querySelector('#game-overlay-message'),gameAction=document.querySelector('#game-action')
-const game=createGame({scene,free,elevation,gate,
+const roomSetup=document.querySelector('#room-setup'),roomName=document.querySelector('#room-name'),roomInput=document.querySelector('#room-code-input')
+const roomCreate=document.querySelector('#room-create'),roomJoin=document.querySelector('#room-join'),roomError=document.querySelector('#room-error')
+const roomHud=document.querySelector('#room-hud'),roomCodeDisplay=document.querySelector('#room-code-display'),roomNetwork=document.querySelector('#room-network')
+let session=null,networkTimer=null,networkPending=false,networkSequence=0,spectating=false,inMenu=true
+const teammates=new Map()
+const game=createGame({scene,free,elevation,gate,upper,
  onChange:state=>{
   gameProgress.textContent=state.count+' / 3'
   gameAlert.textContent=state.mode==='chase'?'教官追來了！':state.mode==='search'?'教官正在找你':'巡邏中'
-  gameObjective.textContent=state.count===3?'物品收集完成，回校門！':'收集三個物品，然後回到校門。'
+  gameObjective.textContent=state.count===3?'物品收集完成，回校門！':state.items.some(item=>item.name==='忠孝樓三樓'&&!item.collected)?'收集物品，其中一個在忠孝樓 3 樓。':'收集剩餘物品，然後回到校門。'
  },
  onEnd:result=>{
   gameOverlayTitle.textContent=result==='won'?'成功逃出校園！':'被教官抓到了！'
-  gameOverlayMessage.textContent=result==='won'?'你收集了所有物品，平安回到校門。':'別灰心，利用建築遮住視線，再試一次。'
-  gameAction.textContent='再玩一次';gameOverlay.hidden=false;keys={};drag=null
+  gameOverlayMessage.textContent=result==='won'?'所有物品都已收集，隊伍平安回到校門。':session?'全隊都被教官抓到了，再一起挑戰吧。':'別灰心，利用建築遮住視線，再試一次。'
+  gameAction.textContent=session?'離開房間':'再玩一次';roomSetup.hidden=!!session
+  gameOverlay.hidden=false;keys={};drag=null
+ },
+ onCapture:id=>{
+  if(!session||id!==session.playerId)return
+  spectating=true;keys={};drag=null
+  gameOverlayTitle.textContent='你被教官抓到了！'
+  gameOverlayMessage.textContent='其他隊員仍可繼續完成任務。'
+  gameAction.textContent='離開房間';roomSetup.hidden=true;gameOverlay.hidden=false
  }
 })
 function startGame(){
  if(topView)toggle()
  x=gate;z=77;yaw=0;pitch=.27;lookout=0;keys={};drag=null
+ upper.setActor(playerActor,x,z,elevation(x,z))
+ spectating=false;inMenu=false
+ game.setNetworkRole(session?(session.isHost?'host':'guest'):null,session?.playerId)
  game.start();document.body.classList.add('playing');gameOverlay.hidden=true
 }
-gameAction.onclick=startGame
+gameAction.onclick=()=>{if(session)leaveAndReturn();else startGame()}
+
+function makeTeammate(name){
+ const group=new T.Group(),blue=new T.MeshStandardMaterial({color:0x448bc1,roughness:.85}),skin=new T.MeshStandardMaterial({color:0xd4a27e,roughness:.95}),dark=new T.MeshStandardMaterial({color:0x283b59,roughness:.9})
+ function part(material,w,h,d,x,y,z){const mesh=new T.Mesh(new T.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);group.add(mesh)}
+ part(dark,.22,.73,.25,-.15,.46,0);part(dark,.22,.73,.25,.15,.46,0)
+ part(blue,.58,.62,.3,0,1.1,0);part(skin,.15,.42,.18,-.38,.94,0);part(skin,.15,.42,.18,.38,.94,0)
+ part(skin,.38,.37,.32,0,1.72,0);part(dark,.4,.12,.34,0,1.93,0)
+ const canvas=document.createElement('canvas');canvas.width=256;canvas.height=64
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#123c35dd';ctx.fillRect(0,0,256,64);ctx.fillStyle='#fff';ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.fillText(name,128,42,240)
+ const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace
+ const label=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true}));label.position.y=2.35;label.scale.set(2,.5,1);group.add(label)
+ scene.add(group);return group
+}
+function updateTeammates(players){
+ const present=new Set()
+ for(const player of players||[]){
+  if(!session||player.id===session.playerId)continue
+  present.add(player.id)
+  let peer=teammates.get(player.id)
+  if(!peer){const group=makeTeammate(player.name);group.position.set(player.x,player.height,player.z);peer={group,target:player};teammates.set(player.id,peer)}
+  peer.target=player
+ }
+ for(const [id,peer] of teammates)if(!present.has(id)){scene.remove(peer.group);teammates.delete(id)}
+}
+function moveTeammates(dt){
+ const caught=new Set(game.state().caught||[]),others=[]
+ for(const [id,peer] of teammates){
+  const p=peer.target,blend=1-Math.exp(-5*dt)
+  peer.group.position.x+=(p.x-peer.group.position.x)*blend
+  peer.group.position.y+=(p.height-peer.group.position.y)*blend
+  peer.group.position.z+=(p.z-peer.group.position.z)*blend
+  peer.group.rotation.y=p.yaw+Math.PI;peer.group.visible=!caught.has(id)
+  others.push({id,x:peer.group.position.x,z:peer.group.position.z,height:peer.group.position.y,caught:caught.has(id)})
+ }
+ return others
+}
+function roomPosition(){return {x,z,height:playerActor.height,yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),floor:upper.floor(playerActor)}}
+async function syncNetwork(){
+ if(!session||networkPending)return
+ const current=session;networkPending=true
+ try{
+  const world=current.isHost?{...game.getSnapshot(),sequence:++networkSequence}:undefined
+  const result=await syncRoom(current,roomPosition(),world)
+  if(session!==current)return
+  const wasHost=current.isHost;current.isHost=result.isHost
+  if(result.world){networkSequence=Math.max(networkSequence,result.world.sequence);if(!current.isHost||!wasHost)game.applySnapshot(result.world)}
+  game.setNetworkRole(current.isHost?'host':'guest',current.playerId)
+  updateTeammates(result.players)
+  roomNetwork.textContent=(current.isHost?'你是房主':'已連線')+'・'+result.players.length+' / 4 人'
+ }catch(error){
+  if(session!==current)return
+  if(error.code==='host_only'){current.isHost=false;game.setNetworkRole('guest',current.playerId);roomNetwork.textContent='房主已變更，正在同步'}
+  else if(error.code==='session_expired'||error.code==='room_not_found'){roomNetwork.textContent=error.message;await leaveAndReturn(error.message)}
+  else roomNetwork.textContent='連線不穩，正在重試'
+ }finally{networkPending=false}
+}
+async function beginRoom(join){
+ roomCreate.disabled=roomJoin.disabled=true;roomError.textContent='正在連線…'
+ try{
+  const name=roomName.value.trim()||'玩家'
+  const result=join?await joinRoom(roomInput.value,name):await createRoom(name)
+  session={roomCode:result.roomCode,playerId:result.playerId,token:result.token,isHost:result.isHost}
+  networkSequence=result.world?.sequence||0;roomCodeDisplay.textContent=result.roomCode;roomHud.hidden=false;roomError.textContent=''
+  startGame();if(result.world)game.applySnapshot(result.world);updateTeammates(result.players)
+  await syncNetwork();if(session)networkTimer=setInterval(syncNetwork,1000)
+ }catch(error){
+  roomError.textContent=error.code==='invalid_response'&&location.hostname.endsWith('github.io')?'多人模式需要 Vercel 版本，請先使用單人遊戲。':error.message||'無法連線，請稍後再試。'
+ }finally{roomCreate.disabled=roomJoin.disabled=false}
+}
+async function leaveAndReturn(message=''){
+ const previous=session;session=null;inMenu=true;spectating=false
+ if(networkTimer)clearInterval(networkTimer);networkTimer=null
+ game.setNetworkRole(null);for(const peer of teammates.values())scene.remove(peer.group);teammates.clear()
+ roomHud.hidden=true;document.body.classList.remove('playing');keys={};drag=null
+ gameOverlayTitle.textContent='躲避教官';gameOverlayMessage.textContent='收集三個黃色發光物品，再回到校門！其中一個在忠孝樓 3 樓。黃色扇形是教官的視野，變紅代表他正在追你。'
+ gameAction.textContent='單人遊戲';roomSetup.hidden=false;roomError.textContent=message;gameOverlay.hidden=false
+ if(previous)try{await leaveRoom(previous)}catch(_){/* expired rooms are cleaned up automatically */}
+}
+roomCreate.onclick=()=>beginRoom(false)
+roomJoin.onclick=()=>beginRoom(true)
+document.querySelector('#room-leave').onclick=()=>leaveAndReturn()
+document.querySelector('#room-copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(session.roomCode);roomNetwork.textContent='房號已複製'}catch(_){roomNetwork.textContent='房號：'+session.roomCode}
+}
 // Production builds replace this compile-time constant with false and remove the hooks.
 if(typeof __CCSH_TEST__ !== 'undefined' && __CCSH_TEST__){
  window.__CCSH_TEST_HOOK__={
   start:startGame,state:game.state,
-  setPlayer:(u,v)=>{x=u;z=v;lookout=0},
+  setPlayer:(u,v,h=elevation(u,v))=>{x=u;z=v;lookout=0;upper.setActor(playerActor,u,v,h)},
+  setHeading:(h)=>{yaw=h},player:()=>({x,z,height:playerActor.height,floor:upper.floor(playerActor)}),
+  network:()=>({isHost:session?.isHost??null,playerId:session?.playerId||null,peers:[...teammates].map(([id,peer])=>({id,x:peer.group.position.x,z:peer.group.position.z,height:peer.group.position.y,visible:peer.group.visible}))}),
+  sync:syncNetwork,
   setInstructor:game.setInstructor,setCollected:game.setCollected,
-  update:dt=>game.update(dt,{x,z}),getItems:()=>game.state().items,
+  update:dt=>game.update(dt,{x,z,height:playerActor.height}),getItems:()=>game.state().items,
   isFree:free
  }
 }
@@ -1111,13 +1247,16 @@ function frame(now){
  const dt=Math.min(.075,(now-last)/1000);last=now
  const f=Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown)),s=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))
  const phase=game.state().phase
- const speed=(phase==='won'||phase==='lost'?0:dt)*(keys.ShiftLeft||keys.ShiftRight?10:4.8)/Math.max(1,Math.hypot(f,s))
+ const speed=(spectating||phase==='won'||phase==='lost'||(inMenu&&phase==='playing')?0:dt)*(keys.ShiftLeft||keys.ShiftRight?10:4.8)/Math.max(1,Math.hypot(f,s))
  const dx=speed*(s*Math.cos(yaw)-f*Math.sin(yaw)),dz=speed*(-f*Math.cos(yaw)-s*Math.sin(yaw))
  const state=[x,z,yaw,pitch,lookout,topView,tilted,innerWidth,innerHeight].join(',')
- if(phase!=='playing'&&(topView||(!f&&!s))&&state===previousFrame){requestAnimationFrame(frame);return}
+ if((phase!=='playing'||inMenu)&&(topView||(!f&&!s))&&state===previousFrame){requestAnimationFrame(frame);return}
  previousFrame=state
- if(!topView){if(free(x+dx,z))x+=dx;if(free(x,z+dz))z+=dz
- if(f||s)lookout=0;cam.position.set(x,lookout||1.65+elevation(x,z),z);cam.rotation.set(pitch,yaw,0,'YXZ')}
+ if(!topView){
+  upper.tryMove(playerActor,x+dx,z);x=playerActor.x
+  upper.tryMove(playerActor,x,z+dz);z=playerActor.z
+  if(f||s)lookout=0;cam.position.set(x,lookout||1.65+playerActor.height,z);cam.rotation.set(pitch,yaw,0,'YXZ')
+ }
  else{
   const unit=Math.max(178/innerWidth,150/Math.max(1,innerHeight-94))
   const w=innerWidth*unit/2,h=innerHeight*unit/2
@@ -1150,7 +1289,11 @@ function frame(now){
  }
  map.fillStyle='white';map.textAlign='center';map.font='10px sans-serif'
  for(const [name,u,v] of [['操場',-30,9],['校門',2,62],['信義樓',4,-30],['仁愛樓',55,5],['圖書館',33,-16],['北 ↑',68,-54]])map.fillText(name,u,v)
- game.update(dt,{x,z});game.drawMap(map)
+ gameFloor.textContent=upper.floor(playerActor)+' 樓'
+ const others=moveTeammates(dt)
+ if(!inMenu)game.update(dt,{id:session?.playerId||'local',x,z,height:playerActor.height},others)
+ game.drawMap(map)
+ for(const peer of others)if(!peer.caught){map.beginPath();map.arc(peer.x,peer.z,2,0,Math.PI*2);map.fillStyle='#6dbaff';map.fill()}
  map.translate(x,z);map.rotate(-yaw);map.beginPath();map.moveTo(0,-8);map.lineTo(-5,5);map.lineTo(5,5);map.closePath();map.fillStyle='#ffda55';map.fill()
  r.render(scene,topView?overhead:cam)
  if(r.shadowMap.autoUpdate)r.shadowMap.autoUpdate=false

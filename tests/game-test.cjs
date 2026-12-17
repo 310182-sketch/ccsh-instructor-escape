@@ -84,8 +84,8 @@ async function start(page) { await page.evaluate(() => document.querySelector('#
     for (let i = 0; i < items.length; i++) {
       const item = items[i]
       assert.equal(await page.evaluate(({x,z}) => window.__CCSH_TEST_HOOK__.isFree(x,z), item), true)
-      await page.evaluate(({x,z}) => {
-        const game = window.__CCSH_TEST_HOOK__; game.setPlayer(x,z); game.update(.075)
+      await page.evaluate(({x,z,height}) => {
+        const game = window.__CCSH_TEST_HOOK__; game.setPlayer(x,z,height); game.update(.075)
       }, item)
       assert.equal((await state(page)).count, i + 1)
       assert.match(await page.locator('#game-progress').innerText(), new RegExp(`${i + 1}\\s*/\\s*3`))
@@ -99,6 +99,88 @@ async function start(page) { await page.evaluate(() => document.querySelector('#
     await start(page)
     assert.equal((await state(page)).count, 0)
     assert.ok((await state(page)).items.every(item => !item.collected))
+
+    // Different storeys can share x/z: neither the upper pickup nor the guard
+    // should interact through the floor.
+    await page.evaluate(() => {
+      const game = window.__CCSH_TEST_HOOK__
+      game.start(); game.setPlayer(34,29.5,0); game.setInstructor(34,29.5,0,7.4); game.update(.075)
+    })
+    assert.equal((await state(page)).phase, 'playing')
+    assert.equal((await state(page)).count, 0)
+    assert.equal((await state(page)).items[2].collected, false)
+
+    // Walk the real switchback stairs with actual keyboard input, all the way
+    // from 1F to 5F and back; collect the 3F item along the way.
+    await page.setViewportSize({ width: 480, height: 300 })
+    await page.evaluate(() => {
+      const game = window.__CCSH_TEST_HOOK__
+      game.start(); game.setPlayer(16.35,29.2,0); game.setHeading(0); game.setInstructor(-90,-70,0,0)
+    })
+    async function walk(key, frames) {
+      await page.keyboard.down(key)
+      await page.evaluate(n => {
+        let t = window.floorTestTime || performance.now() + 10000
+        for (let i = 0; i < n; i++) window.tick(t += 75)
+        window.floorTestTime = t
+      }, frames)
+      await page.keyboard.up(key)
+    }
+    await page.keyboard.down('Shift')
+    for (let floor = 2; floor <= 5; floor++) {
+      await walk('w',10); await walk('d',4); await walk('s',10); await walk('a',4)
+      const pose = await page.evaluate(() => window.__CCSH_TEST_HOOK__.player())
+      assert.equal(pose.floor, floor)
+      assert.ok(Math.abs(pose.height - (floor - 1) * 3.7) < .01)
+      assert.match(await page.locator('#game-floor').innerText(), new RegExp(`${floor}\\s*樓`))
+      if (floor === 3) {
+        await walk('d',24)
+        assert.equal((await state(page)).items[2].collected, true)
+        await walk('w',4)
+        const edge = await page.evaluate(() => window.__CCSH_TEST_HOOK__.player())
+        assert.ok(edge.z >= 28 && Math.abs(edge.height - 7.4) < .01, 'upper corridor edge must stop a fall')
+        await walk('s',1); await walk('a',24)
+      }
+    }
+    await walk('w',3)
+    const top = await page.evaluate(() => window.__CCSH_TEST_HOOK__.player())
+    assert.ok(top.floor === 5 && Math.abs(top.height - 14.8) < .01 && top.z >= 28, 'stairs must stop at 5F')
+    await walk('s',1)
+    for (let floor = 4; floor >= 1; floor--) {
+      await walk('d',4); await walk('w',10); await walk('a',4); await walk('s',10)
+      const pose = await page.evaluate(() => window.__CCSH_TEST_HOOK__.player())
+      assert.equal(pose.floor, floor)
+      assert.ok(Math.abs(pose.height - (floor - 1) * 3.7) < .01)
+    }
+    await page.keyboard.up('Shift')
+
+    // On the actual campus collision map, a guard who sees the player must
+    // follow the stair route rather than walk through walls or float upstairs.
+    await page.evaluate(() => {
+      const game = window.__CCSH_TEST_HOOK__
+      game.start(); game.setPlayer(16.35,29.2,0); game.setHeading(0)
+      game.setInstructor(5,26,Math.atan2(11.35,3.2),0); game.update(.075)
+    })
+    assert.equal((await state(page)).mode, 'chase')
+    await page.keyboard.down('Shift')
+    for (let floor = 2; floor <= 3; floor++) {
+      await walk('w',10); await walk('d',4); await walk('s',10); await walk('a',4)
+    }
+    await page.keyboard.up('Shift')
+    assert.equal((await state(page)).phase, 'playing')
+    const pursuit = await page.evaluate(() => {
+      const game = window.__CCSH_TEST_HOOK__
+      let highest = 0, blocked = false
+      for (let i = 0; i < 100 && game.state().phase === 'playing'; i++) {
+        game.update(.075)
+        const guard = game.state().instructor
+        highest = Math.max(highest,guard.height)
+        if (!game.isFree(guard.x,guard.z)) blocked = true
+      }
+      return { highest, blocked }
+    })
+    assert.ok(pursuit.highest > 3.5, 'guard should follow the player up the stairs')
+    assert.equal(pursuit.blocked, false, 'guard must not pass through solid walls')
     await desktop.close()
 
     // Exercise real multitouch: holding the run button must make forward movement faster.

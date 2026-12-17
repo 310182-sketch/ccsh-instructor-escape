@@ -1,6 +1,8 @@
 # 家齊校園：躲避教官
 
-在 3D 校園裡避開巡邏的教官，收集三個發光物品，再回到校門。教官穿綠色 Polo 衫和牛仔褲；被發現後會追趕，利用建築遮擋視線有機會甩掉他。被抓到後可以重新挑戰。
+在 3D 校園裡避開巡邏的教官，收集三個發光物品，再回到校門。其中一個物品在忠孝樓三樓，從操場旁的樓梯可到二至五樓外廊。教官穿綠色 Polo 衫和牛仔褲；被發現後會追趕，利用建築遮擋視線有機會甩掉他。
+
+多人模式最多四人：建立房間後分享六碼房號，隊員可共同收集物品。被抓的玩家退出本局，其餘隊員可繼續；全員被抓則失敗。多人需要已設定 Neon 資料庫的 Vercel 部署，單人遊戲可離線開啟。
 
 - 電腦：WASD 或方向鍵移動，拖曳畫面環顧，Shift 快走。
 - 手機：使用畫面方向鍵移動，拖曳畫面環顧，按住「快跑」可加速。
@@ -16,7 +18,9 @@ npm run build:pages
 npm test
 ```
 
-`npm run build` 會更新供直接開啟的 `campus.js`；`npm run build:pages` 另外產生發布用的 `dist/`。推送至有權限的 GitHub 倉庫後，在 Settings → Pages 將來源設為 GitHub Actions；工作流程會建置、測試並部署 `main`。開發進度與待辦見 [knowledge/plan.md](knowledge/plan.md)。
+`npm run build` 會更新供直接開啟的 `campus.js`；`npm run build:pages` 另外產生發布用的 `dist/`。GitHub Actions 會建置、測試並更新暫行的單人版 GitHub Pages。
+
+最終多人版使用 Vercel 和 Neon PostgreSQL：在伺服器環境設定 `DATABASE_URL`，於具有該環境變數的環境執行 `npm run db:migrate` 建立資料表，再以 `vercel.json` 的設定部署。房間 API 不會將資料庫連線字串傳給瀏覽器；不要將憑證提交到 Git。開發進度與待辦見 [knowledge/plan.md](knowledge/plan.md)。
 
 本遊戲以 [CCSH_model](https://github.com/timcsy/CCSH_model) 的非官方校園估模為基礎。以下保留原模型紀錄；其中原專案的線上連結是校園漫遊，並非本遊戲的發布網址。
 
