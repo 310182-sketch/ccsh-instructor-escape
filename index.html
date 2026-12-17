@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>家齊高中｜校園漫遊</title>
+<style>
+body{margin:0;background:#193d39;color:white;font:14px system-ui;overflow:hidden;user-select:none}canvas{display:block;touch-action:none}header,footer,aside{position:fixed;background:#102e2de8;backdrop-filter:blur(12px);padding:14px 18px;border-radius:16px;box-shadow:0 6px 24px #13242125}header{top:18px;left:18px;font-size:19px;font-weight:600;letter-spacing:2px}small{display:block;font:11px system-ui;color:#bef0cd;letter-spacing:1px;margin-bottom:5px}footer{bottom:18px;left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center}aside{right:18px;top:18px;padding:10px}button{cursor:pointer;border:none;background:#ffffff17;color:white;border-radius:9px;padding:9px 13px;font:inherit;margin:2px}button:hover,#mode{background:#c6efbc;color:#163d34}#hint{margin-top:8px;font-size:12px;color:#d2e1df}#pad{display:none}@media(pointer:coarse),(max-width:650px){aside{display:none}footer{bottom:8px;padding:6px}#hint{display:none}button{padding:7px}#pad{display:block;position:fixed;bottom:72px;left:18px;text-align:center;touch-action:none}#pad button{background:#153a37cd;color:white;font-size:22px;width:46px;touch-action:none}}
+select{position:fixed;left:18px;top:105px;background:#153a37ef;color:white;border:0;border-radius:10px;padding:10px;font:14px system-ui;max-width:200px}.air aside,.air #pad,.air select,.air header,.air #hint,#angle{display:none}
+.air #angle{display:block;position:fixed;right:10px;top:8px;color:white;background:#153a37}
+.air footer{bottom:6px;padding:5px}
+.air:before{content:"↑ 北";position:fixed;top:10px;left:12px;background:#153a37;padding:7px 12px;border-radius:10px}
+@media(max-width:440px){.air footer button{font-size:12px;padding:8px 5px}}
+#names,.tag{display:none}.air #names{display:block;position:fixed;right:112px;top:8px;background:#153a37;color:white}
+.air .tag{display:block;position:fixed;transform:translate(-50%,-50%);pointer-events:none;background:#123732e8;border:1px solid #ffffff65;color:#fff9df;border-radius:5px;font:600 clamp(10px,1.4vw,14px) system-ui;padding:3px 5px;white-space:nowrap}
+.noNames .tag{display:none}
+@media(max-width:700px),(max-height:510px){.air .tag{font-size:10px;padding:1px 2px}.tag:nth-last-child(9),.tag:nth-last-child(5),.tag:nth-last-child(2){writing-mode:vertical-rl}}
+</style><button id="names">隱藏樓名</button><button id="angle">切換斜視</button><header><small>CCSH　/　臺南　·　v0.20 估模</small>家齊高中　校園漫遊</header>
+<aside><canvas id="map" width="208" height="160"></canvas></aside>
+<select aria-label="校內與沿街視角"><option disabled selected>校內與沿街視角</option></select><footer><button id="mode">鳥瞰</button><button>校門</button><button>操場</button><button>信義樓</button><button>仁愛樓</button><div id="hint">WASD 或方向鍵移動　·　拖曳環顧　·　Shift 快走　·　M 切換鳥瞰</div></footer>
+<div id="pad"><button data-k="KeyW">↑</button><br><button data-k="KeyA">←</button><button data-k="KeyS">↓</button><button data-k="KeyD">→</button></div>
+<script src="campus.js"></script></html>
