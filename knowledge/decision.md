@@ -2,6 +2,6 @@
 
 ## GitHub 倉庫與登入
 
-- 狀態：本機 Git 已初始化，但尚無遠端；目前未偵測到 GitHub CLI 或可用的 GitHub Git 憑證。使用者已表示可在側邊欄登入，仍需確認此登入是否能用來建立倉庫與推送。
-- 建議：登入有權限的 GitHub 帳號，建立或選擇一個用來公開發布遊戲的倉庫，並將 GitHub Pages 來源設為 GitHub Actions。若可以使用登入身分自動建立倉庫，優先建立描述清楚的新倉庫，避免覆蓋既有專案。
-- 不受阻的工作：先完成本機遊戲、測試、知識紀錄與提交；倉庫可用後再推送及驗證部署。
+- 狀態：使用者已登入 GitHub，並已建立 [公開遊戲倉庫](https://github.com/310182-sketch/ccsh-instructor-escape)、設定本機遠端及 Pages 的 GitHub Actions 來源。本機尚未偵測到可用 GitHub Git 憑證；瀏覽器登入不一定等同 Git 推送授權。
+- 建議：使用 Git Credential Manager 對同一帳號完成 Git 推送授權，再推送 `main` 並驗證 Actions 與 Pages；不把任何憑證寫進專案。
+- 不受阻的工作：繼續完成本機遊戲、測試、知識紀錄與提交。

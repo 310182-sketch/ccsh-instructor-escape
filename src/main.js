@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {createGame} from './game.js'
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(69,1,.06,600),r=new T.WebGLRenderer({antialias:true})
 document.body.append(r.domElement)
 function resize(){r.setPixelRatio(Math.min(1.6,devicePixelRatio));r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
@@ -1056,7 +1057,7 @@ labels.onclick=()=>{const off=document.body.classList.toggle('noNames');labels.t
 const angle=document.querySelector('#angle')
 let tilted=false
 angle.onclick=()=>{tilted=!tilted;angle.textContent=tilted?'切換正俯視':'切換斜視'}
-function toggle(){topView=!topView;document.body.classList.toggle('air',topView);mode.textContent=topView?'回到步行':'鳥瞰'}
+function toggle(){if(game.state().phase==='playing')return;topView=!topView;document.body.classList.toggle('air',topView);mode.textContent=topView?'回到步行':'鳥瞰'}
 mode.onclick=toggle
 document.querySelectorAll('footer button:not(#mode)').forEach((b,i)=>b.onclick=()=>{
  lookout=0;[x,z,yaw,pitch]=[[gate,77,0,.27],[-2,26,0,.04],[0,-15,0,.25],[36,4,-Math.PI/2,.23]][i]
@@ -1075,14 +1076,45 @@ el.onlostpointercapture=()=>drag=null
 el.onpointermove=e=>{if(drag&&!topView){
  yaw-=(e.clientX-drag[0])*.005;pitch=T.MathUtils.clamp(pitch-(e.clientY-drag[1])*.005,-1.3,1.3);drag=[e.clientX,e.clientY]}}
 function free(u,v){return Math.abs(u)<98&&v>-79&&v<81&&!walls.some(([i,j,w,d,diag])=>diag?Math.abs((u-i+v-j)*L)<w&&Math.abs((v-j-u+i)*L)<d:Math.abs(u-i)<w&&Math.abs(v-j)<d)}
+const gameProgress=document.querySelector('#game-progress'),gameAlert=document.querySelector('#game-alert'),gameObjective=document.querySelector('#game-objective')
+const gameOverlay=document.querySelector('#game-overlay'),gameOverlayTitle=document.querySelector('#game-overlay-title'),gameOverlayMessage=document.querySelector('#game-overlay-message'),gameAction=document.querySelector('#game-action')
+const game=createGame({scene,free,elevation,gate,
+ onChange:state=>{
+  gameProgress.textContent=state.count+' / 3'
+  gameAlert.textContent=state.mode==='chase'?'教官追來了！':state.mode==='search'?'教官正在找你':'巡邏中'
+  gameObjective.textContent=state.count===3?'物品收集完成，回校門！':'收集三個物品，然後回到校門。'
+ },
+ onEnd:result=>{
+  gameOverlayTitle.textContent=result==='won'?'成功逃出校園！':'被教官抓到了！'
+  gameOverlayMessage.textContent=result==='won'?'你收集了所有物品，平安回到校門。':'別灰心，利用建築遮住視線，再試一次。'
+  gameAction.textContent='再玩一次';gameOverlay.hidden=false;keys={};drag=null
+ }
+})
+function startGame(){
+ if(topView)toggle()
+ x=gate;z=77;yaw=0;pitch=.27;lookout=0;keys={};drag=null
+ game.start();document.body.classList.add('playing');gameOverlay.hidden=true
+}
+gameAction.onclick=startGame
+// Production builds replace this compile-time constant with false and remove the hooks.
+if(typeof __CCSH_TEST__ !== 'undefined' && __CCSH_TEST__){
+ window.__CCSH_TEST_HOOK__={
+  start:startGame,state:game.state,
+  setPlayer:(u,v)=>{x=u;z=v;lookout=0},
+  setInstructor:game.setInstructor,setCollected:game.setCollected,
+  update:dt=>game.update(dt,{x,z}),getItems:()=>game.state().items,
+  isFree:free
+ }
+}
 let last=performance.now(),previousFrame
 function frame(now){
  const dt=Math.min(.075,(now-last)/1000);last=now
  const f=Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown)),s=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))
- const speed=dt*(keys.ShiftLeft||keys.ShiftRight?10:4.8)/Math.max(1,Math.hypot(f,s))
+ const phase=game.state().phase
+ const speed=(phase==='won'||phase==='lost'?0:dt)*(keys.ShiftLeft||keys.ShiftRight?10:4.8)/Math.max(1,Math.hypot(f,s))
  const dx=speed*(s*Math.cos(yaw)-f*Math.sin(yaw)),dz=speed*(-f*Math.cos(yaw)-s*Math.sin(yaw))
  const state=[x,z,yaw,pitch,lookout,topView,tilted,innerWidth,innerHeight].join(',')
- if((topView||(!f&&!s))&&state===previousFrame){requestAnimationFrame(frame);return}
+ if(phase!=='playing'&&(topView||(!f&&!s))&&state===previousFrame){requestAnimationFrame(frame);return}
  previousFrame=state
  if(!topView){if(free(x+dx,z))x+=dx;if(free(x,z+dz))z+=dz
  if(f||s)lookout=0;cam.position.set(x,lookout||1.65+elevation(x,z),z);cam.rotation.set(pitch,yaw,0,'YXZ')}
@@ -1118,6 +1150,7 @@ function frame(now){
  }
  map.fillStyle='white';map.textAlign='center';map.font='10px sans-serif'
  for(const [name,u,v] of [['操場',-30,9],['校門',2,62],['信義樓',4,-30],['仁愛樓',55,5],['圖書館',33,-16],['北 ↑',68,-54]])map.fillText(name,u,v)
+ game.update(dt,{x,z});game.drawMap(map)
  map.translate(x,z);map.rotate(-yaw);map.beginPath();map.moveTo(0,-8);map.lineTo(-5,5);map.lineTo(5,5);map.closePath();map.fillStyle='#ffda55';map.fill()
  r.render(scene,topView?overhead:cam)
  if(r.shadowMap.autoUpdate)r.shadowMap.autoUpdate=false

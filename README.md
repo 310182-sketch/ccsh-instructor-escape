@@ -1,4 +1,28 @@
-# 家齊高中校園漫遊 v0.20
+# 家齊校園：躲避教官
+
+在 3D 校園裡避開巡邏的教官，收集三個發光物品，再回到校門。教官穿綠色 Polo 衫和牛仔褲；被發現後會追趕，利用建築遮擋視線有機會甩掉他。被抓到後可以重新挑戰。
+
+- 電腦：WASD 或方向鍵移動，拖曳畫面環顧，Shift 快走。
+- 手機：使用畫面方向鍵移動，拖曳畫面環顧，按住「快跑」可加速。
+- 小地圖會標示物品與教官；收集完成後也會標示校門。
+
+## 開啟與開發
+
+使用 Chrome 開啟 `index.html` 即可遊玩。需要修改程式時，安裝 Node.js 24 和 Chrome，然後執行：
+
+```sh
+npm ci
+npm run build:pages
+npm test
+```
+
+`npm run build` 會更新供直接開啟的 `campus.js`；`npm run build:pages` 另外產生發布用的 `dist/`。推送至有權限的 GitHub 倉庫後，在 Settings → Pages 將來源設為 GitHub Actions；工作流程會建置、測試並部署 `main`。開發進度與待辦見 [knowledge/plan.md](knowledge/plan.md)。
+
+本遊戲以 [CCSH_model](https://github.com/timcsy/CCSH_model) 的非官方校園估模為基礎。以下保留原模型紀錄；其中原專案的線上連結是校園漫遊，並非本遊戲的發布網址。
+
+---
+
+# 家齊高中校園漫遊 v0.20（原模型紀錄）
 
 [開啟線上校園](https://timcsy.github.io/CCSH_model/)　·　[部署紀錄](https://github.com/timcsy/CCSH_model/actions/workflows/pages.yml)
 
