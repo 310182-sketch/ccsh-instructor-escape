@@ -1,11 +1,5 @@
 import * as T from 'three'
-
-// These landmarks are on the open sports ground, reachable from the gate.
-const landmarks = [
-  {name:'操場西側', x:-20, z:12},
-  {name:'操場東側', x:21, z:9},
-  {name:'圖書館前', x:25, z:-10}
-]
+import {difficulties,treasureSpots} from './game-settings.js'
 const patrol = [[10,17],[-12,15],[-21,0],[5,-13],[23,4]]
 
 function box(parent, material, w, h, d, x, y, z) {
@@ -131,54 +125,81 @@ function findPath(free, fromX,fromZ,toX,toZ) {
   return []
 }
 
-export function createGame({scene,free,elevation,gate,onChange,onEnd}) {
-  const instructor=createInstructor();scene.add(instructor.group)
-  const items=landmarks.map(spec=>({...spec,...createItem(),collected:false}))
-  for(const item of items){scene.add(item.group);item.group.position.set(item.x,elevation(item.x,item.z),item.z)}
+export function createGame({scene,free,elevation,heightAt,freeAt,gate,onChange,onEnd}) {
+  const instructor=createInstructor();instructor.group.name='game-instructor';scene.add(instructor.group)
+  let difficulty='normal',settings=difficulties.normal,reason=null
+  const allItems=treasureSpots.map(spec=>({...spec,y:heightAt(spec.deck,spec.x,spec.z),...createItem(),collected:false}))
+  let items=allItems.slice(0,settings.treasureCount)
+  for(const item of allItems){scene.add(item.group);item.group.name='treasure-'+item.deck;item.group.position.set(item.x,item.y,item.z)}
   const exit=new T.Mesh(new T.TorusGeometry(2.5,.16,10,48),new T.MeshBasicMaterial({color:0x67ff95}))
-  exit.rotation.x=Math.PI/2;exit.position.set(gate,.08,75);scene.add(exit)
-  let phase='idle',mode='patrol',count=0,px=gate,pz=77,guardX=10,guardZ=17,heading=0
+  exit.rotation.x=Math.PI/2;exit.position.set(gate,elevation(gate,75)+.08,75);scene.add(exit)
+  let phase='idle',mode='patrol',count=0,px=gate,pz=77,playerDeck=0,guardX=10,guardZ=17,heading=0
   let waypoint=1,path=[],pathTimer=0,lostTime=0,searchTime=0,lastSeen=null,elapsed=0
   let lastSignature=''
   function notify(){
-    const s=state(),signature=[s.phase,s.mode,s.count].join(',')
+    const s=state(),signature=[s.phase,s.mode,s.count,s.remaining,s.player.deck,s.difficulty].join(',')
     if(signature!==lastSignature){lastSignature=signature;onChange(s)}
   }
-  function state(){return {phase,mode,count,player:{x:px,z:pz},instructor:{x:guardX,z:guardZ,heading},items:items.map(({name,x,z,collected})=>({name,x,z,collected}))}}
+  function state(){return {phase,mode,count,total:items.length,difficulty,label:settings.label,remaining:settings.seconds?Math.max(0,Math.ceil(settings.seconds-elapsed)):null,reason,player:{x:px,z:pz,deck:playerDeck},instructor:{x:guardX,z:guardZ,heading},items:items.map(({name,x,y,z,deck,collected})=>({name,x,y,z,deck,collected}))}}
   function end(result){
     if(phase!=='playing')return
     phase=result;notify();onEnd(result)
   }
-  function start(){
-    phase='playing';mode='patrol';count=0;px=gate;pz=77
+  function start(level='normal'){
+    difficulty=Object.hasOwn(difficulties,level)?level:'normal';settings=difficulties[difficulty]
+    items=allItems.slice(0,settings.treasureCount)
+    phase='playing';mode='patrol';count=0;px=gate;pz=77;playerDeck=0;reason=null
     guardX=patrol[0][0];guardZ=patrol[0][1];heading=-Math.PI/2;waypoint=1
     path=[];pathTimer=0;lostTime=0;searchTime=0;lastSeen=null;elapsed=0
-    for(const item of items){item.collected=false;item.group.visible=true}
+    for(const item of allItems){item.collected=false;item.group.visible=items.includes(item)}
+    const vertices=instructor.cone.geometry.attributes.position
+    for(let i=0;i<=32;i++){
+      const angle=-settings.halfAngle+2*settings.halfAngle*i/32
+      vertices.setXYZ(i+1,Math.sin(angle)*settings.sight,.035,Math.cos(angle)*settings.sight)
+    }
+    vertices.needsUpdate=true;instructor.cone.geometry.computeBoundingSphere()
     instructor.group.visible=true;exit.visible=false
     instructor.group.position.set(guardX,elevation(guardX,guardZ),guardZ);instructor.group.rotation.y=heading
-    lastSignature='';notify()
+    lastSignature='';syncTransforms();notify()
   }
-  function update(dt,player){
-    px=player.x;pz=player.z
+  // The upstream renderer freezes static world matrices. Refresh only game objects.
+  function syncTransforms(){
+    instructor.group.updateMatrixWorld(true)
+    for(const item of allItems)item.group.updateMatrixWorld(true)
+    exit.updateMatrixWorld(true)
+  }
+  function stop(){
+    phase='idle';instructor.group.visible=false;allItems.forEach(item=>item.group.visible=false);exit.visible=false;notify()
+  }
+  function update(dt,player,clockDt=dt){
+    px=player.x;pz=player.z;playerDeck=player.deck??0
     if(phase!=='playing')return
-    dt=Math.min(Math.max(0,dt),.075);elapsed+=dt
+    dt=Math.min(Math.max(0,dt),.075);elapsed+=Math.max(0,clockDt)
+    if(settings.seconds&&elapsed>=settings.seconds){reason='timeout';end('lost');return}
+    const onGround=(player.deck??0)===0&&player.active==null
+    const playerY=player.y??elevation(px,pz)
+    const sameHeight=(u,v)=>onGround&&Math.abs(playerY-elevation(u,v))<1.2
     for(const item of items)if(!item.collected){
       item.diamond.rotation.y+=dt*1.6;item.diamond.position.y=1.25+Math.sin(elapsed*2)*.15
-      if(Math.hypot(px-item.x,pz-item.z)<2){item.collected=true;item.group.visible=false;count++;exit.visible=count===items.length;notify()}
+      if(playerDeck===item.deck&&player.active==null&&Math.abs(playerY-item.y)<1.2&&
+        Math.hypot(px-item.x,pz-item.z)<settings.pickupRadius&&
+        clearLine((u,v)=>freeAt(item.deck,u,v),px,pz,item.x,item.z)){
+        item.collected=true;item.group.visible=false;count++;exit.visible=count===items.length;notify()
+      }
     }
-    if(count===items.length&&Math.hypot(px-gate,pz-75)<3.3){end('won');return}
+    if(sameHeight(gate,75)&&count===items.length&&Math.hypot(px-gate,pz-75)<3.3){end('won');return}
     const dx=px-guardX,dz=pz-guardZ,dist=Math.hypot(dx,dz)
     const dot=dist?(dx*Math.sin(heading)+dz*Math.cos(heading))/dist:1
-    const seen=dist<16&&dot>=Math.cos(Math.PI/4)&&clearLine(free,guardX,guardZ,px,pz)
+    const seen=sameHeight(guardX,guardZ)&&dist<settings.sight&&dot>=Math.cos(settings.halfAngle)&&clearLine(free,guardX,guardZ,px,pz)
     if(seen){
       if(mode!=='chase'){mode='chase';path=[];pathTimer=0;notify()}
       lostTime=0;lastSeen=[px,pz]
     } else if(mode==='chase'){
       lostTime+=dt
-      if(lostTime>3){mode='search';searchTime=0;path=[];pathTimer=0;notify()}
+      if(lostTime>settings.memory){mode='search';searchTime=0;path=[];pathTimer=0;notify()}
     } else if(mode==='search'){
       searchTime+=dt
-      if(searchTime>4){mode='patrol';path=[];pathTimer=0;lastSeen=null;notify()}
+      if(searchTime>settings.search){mode='patrol';path=[];pathTimer=0;lastSeen=null;notify()}
     }
     const target=mode==='chase'&&lastSeen?lastSeen:mode==='search'&&lastSeen?lastSeen:patrol[waypoint]
     if(mode==='patrol'&&Math.hypot(guardX-target[0],guardZ-target[1])<1){waypoint=(waypoint+1)%patrol.length;path=[];pathTimer=0}
@@ -187,7 +208,7 @@ export function createGame({scene,free,elevation,gate,onChange,onEnd}) {
       const destination=mode==='patrol'?patrol[waypoint]:lastSeen||patrol[waypoint]
       path=findPath(free,guardX,guardZ,destination[0],destination[1]);pathTimer=mode==='chase'?.6:2
     }
-    let budget=dt*(mode==='chase'?6.2:mode==='search'?3:2.5)
+    let budget=dt*(mode==='chase'?settings.chaseSpeed:mode==='search'?settings.patrolSpeed+.5:settings.patrolSpeed)
     while(budget>0&&path.length){
       const [tx,tz]=path[0],mx=tx-guardX,mz=tz-guardZ,d=Math.hypot(mx,mz)
       if(d<.01){path.shift();continue}
@@ -201,16 +222,21 @@ export function createGame({scene,free,elevation,gate,onChange,onEnd}) {
     instructor.cone.material.color.setHex(mode==='chase'?0xff5f55:0xf9df5b)
     instructor.leftArm.rotation.x=Math.sin(elapsed*8)*.25
     instructor.rightArm.rotation.x=-instructor.leftArm.rotation.x
-    if(Math.hypot(px-guardX,pz-guardZ)<1.25)end('lost')
+    syncTransforms()
+    if(sameHeight(guardX,guardZ)&&Math.hypot(px-guardX,pz-guardZ)<1.25){reason='caught';end('lost')}
+    notify()
   }
   function drawMap(ctx){
     if(phase!=='playing')return
-    for(const item of items)if(!item.collected){ctx.beginPath();ctx.arc(item.x,item.z,2,0,Math.PI*2);ctx.fillStyle='#ffd65a';ctx.fill()}
+    for(const item of items)if(!item.collected&&settings.map!=='none'&&(settings.map==='all'||item.deck===playerDeck)){
+      ctx.beginPath();ctx.arc(item.x,item.z,2,0,Math.PI*2);ctx.fillStyle=item.deck===playerDeck?'#ffd65a':'#b7a9ff';ctx.fill()
+      ctx.font='bold 8px sans-serif';ctx.fillText((item.deck+1)+'F',item.x,item.z-4)
+    }
     ctx.beginPath();ctx.arc(guardX,guardZ,2.5,0,Math.PI*2);ctx.fillStyle=mode==='chase'?'#ff574b':'#157941';ctx.fill()
     if(count===items.length){ctx.beginPath();ctx.arc(gate,75,3,0,Math.PI*2);ctx.strokeStyle='#52e88a';ctx.lineWidth=1.5;ctx.stroke()}
   }
-  function setInstructor(x,z,h=heading){guardX=x;guardZ=z;heading=h;path=[];pathTimer=0;instructor.group.position.set(x,elevation(x,z),z);instructor.group.rotation.y=h}
+  function setInstructor(x,z,h=heading){guardX=x;guardZ=z;heading=h;path=[];pathTimer=0;instructor.group.position.set(x,elevation(x,z),z);instructor.group.rotation.y=h;syncTransforms()}
   function setCollected(n){count=0;items.forEach((item,i)=>{item.collected=i<n;item.group.visible=!item.collected;if(item.collected)count++});exit.visible=count===items.length;notify()}
-  instructor.group.visible=false;items.forEach(item=>item.group.visible=false);exit.visible=false
-  return {start,update,state,drawMap,setInstructor,setCollected}
+  instructor.group.visible=false;allItems.forEach(item=>item.group.visible=false);exit.visible=false
+  return {start,stop,update,state,drawMap,setInstructor,setCollected}
 }

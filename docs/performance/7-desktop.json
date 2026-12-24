@@ -1,0 +1,67 @@
+{
+  "stage": 7,
+  "profile": "desktop",
+  "chrome": "159.0.8154.112",
+  "load": 4301,
+  "walkMs": 11,
+  "instances": 71116,
+  "duplicates": 0,
+  "geometries": 1443,
+  "textures": 68,
+  "heapMB": 117,
+  "gpu": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3, Unspecified Version)",
+  "rows": [
+    {
+      "name": "gate",
+      "calls": 861,
+      "triangles": 918152,
+      "ms": [
+        36.8,
+        37.6,
+        30.3,
+        39.8,
+        36.6
+      ],
+      "meanPixelError": 0
+    },
+    {
+      "name": "turn",
+      "calls": 115,
+      "triangles": 337286,
+      "ms": [
+        16.6,
+        13.3,
+        17.2,
+        16.9,
+        16.9
+      ],
+      "meanPixelError": 0
+    },
+    {
+      "name": "study",
+      "calls": 392,
+      "triangles": 775600,
+      "ms": [
+        22.2,
+        22,
+        24.6,
+        21.2,
+        22.6
+      ],
+      "meanPixelError": 0
+    },
+    {
+      "name": "court",
+      "calls": 249,
+      "triangles": 226915,
+      "ms": [
+        23,
+        22.2,
+        30.3,
+        30.3,
+        30.5
+      ],
+      "meanPixelError": 0
+    }
+  ]
+}

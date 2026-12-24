@@ -15,6 +15,9 @@
 
 ## 目前狀態
 
+- 2026-12-24 同步更新：已整合 `timcsy/CCSH_model` 至 `6b8ce41303a19c34a6ef8fb263f3b1d23f8cad20`，包含上層樓、地下室、樓梯、建築細節與手機搖桿。
+- 自由漫遊與挑戰模式皆可跨樓層。簡單、普通、困難模式分別有三、四、五個寶藏，放在不同樓層。教官目前在地面巡邏，上下樓追逐仍未實作。
+
 - 已唯讀檢查原始 ZIP，並展開到獨立專案資料夾，保留 ZIP 原檔。
 - 原專案已有校園場景、移動、碰撞、小地圖、手機方向按鈕與 Pages 工作流程；原版仍是漫遊，不是已完成的遊戲。
 - 本機 Git 倉庫已連接公開的 [遊戲倉庫](https://github.com/310182-sketch/ccsh-instructor-escape)，GitHub Actions 已通過並發布[線上遊戲](https://310182-sketch.github.io/ccsh-instructor-escape/)。
