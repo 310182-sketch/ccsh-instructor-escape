@@ -91,6 +91,29 @@ async function start(page) { await page.evaluate(() => document.querySelector('#
     assert.equal((await state(page)).count,0)
     assert.equal((await state(page)).mode,'patrol')
     assert.equal((await state(page)).phase,'playing')
+
+    // Pursuit follows a player who enters the staircase after being seen.
+    const chaseStairs=await page.evaluate(() => {
+      const game=window.__CCSH_TEST_HOOK__,trace=[]
+      game.start();game.setPlayer(-.84,36.25,0);game.setInstructor(-.84,38.6,Math.PI,0);game.update(.075)
+      if(game.state().mode!=='chase')throw Error('guard did not see player at stair entrance')
+      for(const [tx,tz] of [[-.84,30.97],[-6.28,30.97],[-6.28,36.25]]){
+        const from=game.state().player,steps=Math.ceil(Math.hypot(tx-from.x,tz-from.z)/.15)
+        for(let i=1;i<=steps;i++){
+          game.move(from.x+(tx-from.x)*i/steps,from.z+(tz-from.z)*i/steps);game.update(.03)
+          trace.push(game.state().instructor)
+          if(game.state().phase!=='playing')throw Error('caught before completing test route')
+        }
+      }
+      for(let i=0;i<1500&&game.state().phase==='playing';i++){
+        game.update(.075);const guard=game.state().instructor;trace.push(guard)
+        if(guard.deck===1&&guard.active===null)break
+      }
+      return {trace,state:game.state()}
+    })
+    assert.ok(chaseStairs.trace.some(g=>g.active===0), 'guard must follow player onto stairs')
+    assert.ok(chaseStairs.state.instructor.deck===1||chaseStairs.state.phase==='lost','guard must reach or catch player on 2F '+JSON.stringify({state:chaseStairs.state,trace:chaseStairs.trace.filter((g,i)=>i%25===0).slice(0,25)}))
+    await start(page)
     await page.evaluate(gateX => {
       const game=window.__CCSH_TEST_HOOK__;game.setCollected(game.state().total);game.setPlayer(gateX,75,1);game.update(.075)
     },before.player.x)
@@ -129,6 +152,69 @@ async function start(page) { await page.evaluate(() => document.querySelector('#
       game.setPlayer(-27, -20); game.setInstructor(-35, -20, Math.PI / 2); game.update(.075)
     })
     assert.equal((await state(page)).mode, 'patrol', 'a wall should block the guard’s sight')
+
+    // Observe on 1F, lose sight behind a wall, and investigate the original
+    // location without using the player's later hidden position.
+    await page.evaluate(() => {
+      const game=window.__CCSH_TEST_HOOK__
+      game.start();game.setInstructor(-35,-20,0);game.setPlayer(-35,-17,0);game.update(.075)
+    })
+    assert.equal((await state(page)).mode,'chase')
+    const lastSeen=(await state(page)).lastSeen
+    await page.evaluate(() => {
+      const game=window.__CCSH_TEST_HOOK__;game.setPlayer(-27,-20,0)
+      for(let i=0;i<55;i++)game.update(.075)
+    })
+    const searched=await state(page)
+    assert.deepEqual(searched.lastSeen,lastSeen)
+    assert.ok(Math.hypot(searched.instructor.x-lastSeen.x,searched.instructor.z-lastSeen.z)<1)
+    assert.equal(searched.mode,'search')
+    await page.evaluate(() => {for(let i=0;i<100;i++)window.__CCSH_TEST_HOOK__.update(.075)})
+    assert.equal((await state(page)).mode,'patrol')
+
+    // Follow the player's last visible position around a wall, using the real
+    // collision map and without acquiring the hidden player through it.
+    const detour=await page.evaluate(() => {
+      const game=window.__CCSH_TEST_HOOK__,trace=[]
+      game.start();game.setInstructor(-35,-20,Math.PI/2);game.setPlayer(-27,-20,1)
+      game.investigate({x:-27,z:-20,deck:0,active:null})
+      for(let i=0;i<1600;i++){
+        game.update(.075)
+        const guard=game.state().instructor
+        if(i%10===0)trace.push(guard)
+        if(Math.hypot(guard.x+27,guard.z+20)<.4){trace.push(guard);break}
+      }
+      return trace
+    })
+    assert.ok(detour.length>1&&Math.hypot(detour.at(-1).x+27,detour.at(-1).z+20)<2,'guard must navigate around wall '+JSON.stringify(detour.slice(0,3).concat(detour.slice(-3))))
+    assert.ok(detour.every(p=>p.deck===0&&p.active===null))
+
+    // A target on 4F requires three separate flights. The same collision
+    // navigation then returns the guard down the stairs to its 1F patrol.
+    const stairs=await page.evaluate(() => {
+      const game=window.__CCSH_TEST_HOOK__,trace=[]
+      game.start();game.setInstructor(-.84,36.25,0,0);game.setPlayer(8,37.945,4)
+      game.investigate({x:8,z:37.945,deck:3,active:null})
+      for(let i=0;i<3600;i++){
+        game.update(.075)
+        const current=game.state(),guard=current.instructor
+        if(i%8===0)trace.push({guard,mode:current.mode})
+        if(guard.deck===0&&guard.active===null&&trace.some(t=>t.guard.deck===3)&&current.mode==='patrol'){trace.push({guard,mode:current.mode});break}
+      }
+      return trace
+    })
+    assert.ok([1,2,3].every(deck=>stairs.some(t=>t.guard.deck===deck)), 'guard must reach every intervening floor')
+    assert.ok(stairs.some(t=>t.guard.active!==null), 'guard must traverse a stair flight')
+    assert.ok(stairs.some(t=>t.guard.deck===3&&t.mode==='search'), 'guard must search on the target floor')
+    assert.ok(stairs.at(-1).guard.deck===0&&stairs.at(-1).mode==='patrol', 'guard must return downstairs '+JSON.stringify(stairs.slice(-4)))
+
+    // The same x/z on another storey cannot trigger detection or capture.
+    await page.evaluate(() => {
+      const game=window.__CCSH_TEST_HOOK__
+      game.start();game.setInstructor(-6.28,36.25,0,0);game.setPlayer(-6.28,36.25,1);game.update(.075)
+    })
+    assert.equal((await state(page)).phase,'playing')
+    assert.equal((await state(page)).mode,'patrol')
 
     for (const [level,total,seconds] of [['easy',3,null],['normal',4,420],['hard',5,240]]) {
       await page.evaluate(level=>document.querySelector('input[value="'+level+'"]').click(),level)
