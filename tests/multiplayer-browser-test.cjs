@@ -15,6 +15,12 @@ const bundle = esbuild.buildSync({
 
 const room = { code: 'ABCD23', players: [] }
 let nextId = 1
+let holdNextGuestSync = false
+let signalGuestSyncStarted
+let releaseGuestSync
+let signalGuestSyncFinished = null
+const guestSyncStarted = new Promise(resolve => { signalGuestSyncStarted = resolve })
+const guestSyncRelease = new Promise(resolve => { releaseGuestSync = resolve })
 
 function snapshot(playerId) {
   const player = room.players.find(item => item.id === playerId)
@@ -68,7 +74,27 @@ function respond(payload) {
 }
 
 ;(async () => {
-  const server = http.createServer((request, response) => {
+  const server = http.createServer(async (request, response) => {
+    if (request.url === '/api/rooms' && request.method === 'POST') {
+      const chunks = []
+      for await (const chunk of request) chunks.push(chunk)
+      const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+      if (holdNextGuestSync && payload.action === 'sync' && payload.playerId === 'player-2') {
+        holdNextGuestSync = false
+        signalGuestSyncStarted()
+        await guestSyncRelease
+      }
+      const result = respond(payload)
+      response.statusCode = result.status
+      response.setHeader('Content-Type', 'application/json')
+      response.end(JSON.stringify(result.body))
+      if (payload.action === 'sync' && payload.playerId === 'player-2' && signalGuestSyncFinished) {
+        const resolve = signalGuestSyncFinished
+        signalGuestSyncFinished = null
+        resolve()
+      }
+      return
+    }
     const filename = request.url === '/campus.js' ? 'campus.js' : 'index.html'
     response.setHeader('Content-Type', filename === 'campus.js' ? 'application/javascript' : 'text/html; charset=utf-8')
     response.end(filename === 'campus.js' ? bundle : html)
@@ -78,14 +104,6 @@ function respond(payload) {
   const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-unsafe-swiftshader'] })
   try {
     const context = await browser.newContext({ viewport: { width: 1024, height: 768 } })
-    context.route('**/api/rooms', async route => {
-      const result = respond(route.request().postDataJSON())
-      await route.fulfill({
-        status: result.status,
-        contentType: 'application/json',
-        body: JSON.stringify(result.body)
-      })
-    })
     await context.addInitScript(() => { window.requestAnimationFrame = callback => { window.tick = callback } })
 
     const hostPage = await context.newPage()
@@ -108,6 +126,8 @@ function respond(payload) {
     await guestPage.locator('#multiplayer-toggle').click()
     await guestPage.locator('#multiplayer-name').fill('小華')
     await guestPage.locator('#multiplayer-code').fill('abcd23')
+    const guestSyncFinished = new Promise(resolve => { signalGuestSyncFinished = resolve })
+    holdNextGuestSync = true
     await guestPage.locator('#multiplayer-join').click()
     await guestPage.waitForFunction(() => document.querySelector('#multiplayer-message').textContent === '兩位玩家已連線')
     await hostPage.bringToFront()
@@ -135,8 +155,13 @@ function respond(payload) {
     assert.equal(room.players.length, 2)
 
     await guestPage.bringToFront()
+    await guestSyncStarted
     await guestPage.locator('#multiplayer-leave').click()
-    await guestPage.waitForFunction(() => document.querySelector('#multiplayer-message').textContent === '已離開房間')
+    await guestPage.getByText('已離開房間', { exact: true }).waitFor({ timeout: 5000 })
+    releaseGuestSync()
+    await guestSyncFinished
+    await guestPage.waitForTimeout(50)
+    assert.equal(await guestPage.locator('#multiplayer-message').innerText(), '已離開房間')
     await hostPage.bringToFront()
     await hostPage.locator('#multiplayer-players li').nth(1).waitFor({ state: 'detached', timeout: 5000 })
     assert.equal(room.players.length, 1)

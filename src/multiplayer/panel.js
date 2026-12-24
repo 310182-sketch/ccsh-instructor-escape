@@ -131,13 +131,16 @@ export function createMultiplayerPanel({ getPosition }) {
   }
 
   async function poll() {
-    if (!session || syncing || document.hidden) return
+    const pollSession = session
+    if (!pollSession || syncing || document.hidden) return
     syncing = true
     try {
-      const result = await syncRoom(session, getPosition())
-      session.isHost = result.isHost
+      const result = await syncRoom(pollSession, getPosition())
+      if (session !== pollSession) return
+      pollSession.isHost = result.isHost
       renderPlayers(result)
     } catch (error) {
+      if (session !== pollSession) return
       setMessage(error.message, true)
       if (error.code === 'session_expired' || error.code === 'room_not_found') {
         session = null
