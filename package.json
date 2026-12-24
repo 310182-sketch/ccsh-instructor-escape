@@ -4,12 +4,14 @@
   "description": "",
   "scripts": {
     "start": "node scripts/serve.cjs",
-    "test": "npm run test:core && node tests/west-stair.cjs && node tests/tour.cjs && node tests/shared.cjs && node tests/basement-flight.cjs && node tests/garage-end.cjs && node tests/west-grade.cjs && node tests/verify.cjs && node tests/plaza-test.cjs && node tests/track-test.cjs && node tests/route-test.cjs && node tests/mobile.cjs && npm run test:game",
+    "test": "npm run test:core && node tests/west-stair.cjs && node tests/tour.cjs && node tests/shared.cjs && node tests/basement-flight.cjs && node tests/garage-end.cjs && node tests/west-grade.cjs && node tests/verify.cjs && node tests/plaza-test.cjs && node tests/track-test.cjs && node tests/route-test.cjs && node tests/mobile.cjs && npm run test:game && npm run test:multiplayer",
     "build": "esbuild src/main.js --bundle --minify --outfile=campus.js --define:__CCSH_TEST__=false",
     "build:pages": "npm run build && node scripts/package-pages.cjs",
     "bench": "node scripts/benchmark.cjs",
     "test:core": "node tests/geometry-audit.mjs && node tests/regions.mjs && node tests/surfaces.mjs && node tests/film-structure.cjs && node tests/north-apron.cjs",
-    "test:game": "node tests/game-test.cjs"
+    "test:game": "node tests/game-test.cjs",
+    "test:multiplayer": "node tests/multiplayer-test.cjs && node tests/multiplayer-browser-test.cjs",
+    "db:migrate": "node scripts/migrate-multiplayer.cjs"
   },
   "keywords": [],
   "author": "",
@@ -17,7 +19,11 @@
   "type": "commonjs",
   "dependencies": {
     "esbuild": "^0.28.2",
+    "pg": "^8.23.1",
     "playwright-core": "^1.66.0",
     "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4"
   }
 }

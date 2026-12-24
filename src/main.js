@@ -1,4 +1,5 @@
 import {createGame} from './game.js'
+import {createMultiplayerPanel} from './multiplayer/panel.js'
 import {applyWestGrade} from './environment/west-grade.js'
 import {bikeShutter} from "./buildings/parking/shutter.js"
 import {yanxiangCourt} from './buildings/west/yanxiang.js'
@@ -279,4 +280,5 @@ function frame(now){
  if(r.shadowMap.autoUpdate)r.shadowMap.autoUpdate=false
  requestAnimationFrame(frame)
 }
+createMultiplayerPanel({getPosition:()=>({x,z,height:walkHeight(),yaw,deck})})
 requestAnimationFrame(frame)
