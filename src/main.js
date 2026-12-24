@@ -131,7 +131,7 @@ function floorFree(level,u,v){
 }
 const gameProgress=document.querySelector('#game-progress'),gameAlert=document.querySelector('#game-alert'),gameObjective=document.querySelector('#game-objective')
 const gameOverlay=document.querySelector('#game-overlay'),gameOverlayTitle=document.querySelector('#game-overlay-title'),gameOverlayMessage=document.querySelector('#game-overlay-message'),gameAction=document.querySelector('#game-action')
-const game=createGame({scene,free:groundFree,elevation:groundHeight,heightAt:(level,u,v)=>walker.height(level,null,u,v),freeAt:floorFree,gate,
+const game=createGame({scene,free:groundFree,elevation:groundHeight,heightAt:(level,u,v)=>walker.height(level,null,u,v),freeAt:floorFree,walker,stairCore:{x:coreX,z:coreZ},gate,
  onChange:state=>{
   gameProgress.textContent=state.count+' / '+state.total
   document.querySelector('#game-floor').textContent=floorName(state.player.deck)
@@ -167,6 +167,7 @@ if(typeof __CCSH_TEST__ !== 'undefined' && __CCSH_TEST__){
   start:startGame,state:()=>({...game.state(),player:{x,z,deck},deck,active,height:walkHeight()}),
   setPlayer:(u,v,level=0)=>{x=u;z=v;deck=level;active=null;lookout=0},
   setInstructor:game.setInstructor,setCollected:game.setCollected,
+  investigate:game.investigate,
   update:(dt,clockDt=dt)=>game.update(dt,{x,z,deck,active,y:walkHeight()},clockDt),getItems:()=>game.state().items,
   isFree:groundFree,
   groundHeight,floorFree,move,
