@@ -1,5 +1,7 @@
 import { createRoom, joinRoom, leaveRoom, syncRoom } from './client.js'
 
+const SNAPSHOT_EVENT = 'ccsh:multiplayer-snapshot'
+
 const styleText = `
   #multiplayer-toggle{position:fixed;z-index:6;top:126px;right:18px;background:#d4ecae;color:#173c30;font-weight:700}
   #multiplayer-panel{position:fixed;z-index:30;inset:0;display:grid;place-items:center;padding:16px;background:#081f1eae;backdrop-filter:blur(5px)}
@@ -31,6 +33,20 @@ function floorLabel(deck) {
   if (deck <= -2) return 'B2'
   if (deck === -1) return 'B1'
   return `${deck + 1}F`
+}
+
+function publishSnapshot(result) {
+  const detail = {
+    roomCode: result.roomCode,
+    localPlayerId: result.playerId,
+    isHost: result.isHost,
+    players: result.players.map(player => ({ ...player }))
+  }
+  window.dispatchEvent(new CustomEvent(SNAPSHOT_EVENT, { detail }))
+}
+
+function clearSnapshot() {
+  window.dispatchEvent(new CustomEvent(SNAPSHOT_EVENT, { detail: null }))
 }
 
 export function createMultiplayerPanel({ getPosition }) {
@@ -106,6 +122,7 @@ export function createMultiplayerPanel({ getPosition }) {
       players.append(makeElement('li', {}, `${player.name}${suffix}${role} · ${floorLabel(player.deck)}`))
     }
     setMessage(result.players.length === 2 ? '兩位玩家已連線' : '房間已建立，等待另一位玩家加入。')
+    publishSnapshot(result)
   }
 
   function stopPolling() {
@@ -128,6 +145,8 @@ export function createMultiplayerPanel({ getPosition }) {
         roomCode.textContent = ''
         players.replaceChildren()
         leave.hidden = true
+        copy.hidden = true
+        clearSnapshot()
       }
     } finally {
       syncing = false
@@ -181,6 +200,7 @@ export function createMultiplayerPanel({ getPosition }) {
     roomCode.textContent = ''
     copy.hidden = true
     players.replaceChildren()
+    clearSnapshot()
     if (!previous) {
       setMessage('尚未連線')
       return

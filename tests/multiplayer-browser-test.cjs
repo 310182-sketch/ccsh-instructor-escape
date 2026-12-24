@@ -90,6 +90,10 @@ function respond(payload) {
 
     const hostPage = await context.newPage()
     await hostPage.goto(`http://127.0.0.1:${address.port}/`)
+    await hostPage.evaluate(() => {
+      window.multiplayerSnapshots = []
+      window.addEventListener('ccsh:multiplayer-snapshot', event => window.multiplayerSnapshots.push(event.detail))
+    })
     await hostPage.locator('#game-browse').click()
     await hostPage.evaluate(() => window.__CCSH_TEST_HOOK__.setPlayer(8, 9))
     await hostPage.locator('#multiplayer-toggle').click()
@@ -112,17 +116,35 @@ function respond(payload) {
     assert.match(await hostPage.locator('#multiplayer-players').innerText(), /小華/)
     assert.match(await guestPage.locator('#multiplayer-players').innerText(), /小明/)
 
+    const snapshot = await hostPage.evaluate(() => window.multiplayerSnapshots.filter(Boolean).at(-1))
+    assert.equal(snapshot.players.length, 2)
+    assert.equal('token' in snapshot, false)
+    assert.equal(snapshot.players.some(player => 'token' in player), false)
+    assert.equal(snapshot.localPlayerId, room.players.find(player => player.name === '小明').id)
+    assert.deepEqual(
+      (({ x, z, deck }) => ({ x, z, deck }))(snapshot.players.find(player => player.name === '小明')),
+      { x: 8, z: 9, deck: 0 }
+    )
+    assert.deepEqual(
+      (({ x, z, deck }) => ({ x, z, deck }))(snapshot.players.find(player => player.name === '小華')),
+      { x: 1.84, z: 77, deck: 0 }
+    )
+
     assert.equal(room.players.find(player => player.name === '小明').x, 8)
     assert.equal(room.players.find(player => player.name === '小明').z, 9)
     assert.equal(room.players.length, 2)
 
+    await guestPage.bringToFront()
     await guestPage.locator('#multiplayer-leave').click()
     await guestPage.waitForFunction(() => document.querySelector('#multiplayer-message').textContent === '已離開房間')
     await hostPage.bringToFront()
     await hostPage.locator('#multiplayer-players li').nth(1).waitFor({ state: 'detached', timeout: 5000 })
     assert.equal(room.players.length, 1)
+    const afterLeave = await hostPage.evaluate(() => window.multiplayerSnapshots.filter(Boolean).at(-1))
+    assert.equal(afterLeave.players.length, 1)
 
     await hostPage.locator('#multiplayer-leave').click()
+    await hostPage.waitForFunction(() => window.multiplayerSnapshots.at(-1) === null)
     await hostPage.close()
     await guestPage.close()
     await context.close()
