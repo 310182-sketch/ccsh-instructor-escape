@@ -1,0 +1,30 @@
+[
+  {
+    "version": "bc34d2a",
+    "mobile": false,
+    "firstFrameMs": 2250,
+    "fps": 48.65,
+    "p95ms": 33.4
+  },
+  {
+    "version": "current",
+    "mobile": false,
+    "firstFrameMs": 2368,
+    "fps": 50.71,
+    "p95ms": 33.3
+  },
+  {
+    "version": "bc34d2a",
+    "mobile": true,
+    "firstFrameMs": 3235,
+    "fps": 57.15,
+    "p95ms": 16.8
+  },
+  {
+    "version": "current",
+    "mobile": true,
+    "firstFrameMs": 2604,
+    "fps": 60,
+    "p95ms": 16.7
+  }
+]

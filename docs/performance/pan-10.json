@@ -1,0 +1,38 @@
+[
+  {
+    "version": "bc34d2a",
+    "mobile": false,
+    "firstFrameMs": 2138,
+    "frames": 180,
+    "over20ms": 6,
+    "fps": 58.07,
+    "p95ms": 16.8
+  },
+  {
+    "version": "current",
+    "mobile": false,
+    "firstFrameMs": 2264,
+    "frames": 180,
+    "over20ms": 1,
+    "fps": 59.67,
+    "p95ms": 16.8
+  },
+  {
+    "version": "bc34d2a",
+    "mobile": true,
+    "firstFrameMs": 1814,
+    "frames": 180,
+    "over20ms": 0,
+    "fps": 60,
+    "p95ms": 16.8
+  },
+  {
+    "version": "current",
+    "mobile": true,
+    "firstFrameMs": 1827,
+    "frames": 180,
+    "over20ms": 0,
+    "fps": 60,
+    "p95ms": 16.7
+  }
+]

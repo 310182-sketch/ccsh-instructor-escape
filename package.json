@@ -3,9 +3,13 @@
   "version": "1.0.0",
   "description": "",
   "scripts": {
-    "test": "node tests/verify.cjs && node tests/plaza-test.cjs && node tests/track-test.cjs && node tests/game-test.cjs",
-    "build": "esbuild src/main.js --bundle --minify --define:__CCSH_TEST__=false --outfile=campus.js",
-    "build:pages": "npm run build && node scripts/package-pages.cjs"
+    "start": "node scripts/serve.cjs",
+    "test": "npm run test:core && node tests/west-stair.cjs && node tests/tour.cjs && node tests/shared.cjs && node tests/basement-flight.cjs && node tests/garage-end.cjs && node tests/west-grade.cjs && node tests/verify.cjs && node tests/plaza-test.cjs && node tests/track-test.cjs && node tests/route-test.cjs && node tests/mobile.cjs && npm run test:game",
+    "build": "esbuild src/main.js --bundle --minify --outfile=campus.js --define:__CCSH_TEST__=false",
+    "build:pages": "npm run build && node scripts/package-pages.cjs",
+    "bench": "node scripts/benchmark.cjs",
+    "test:core": "node tests/geometry-audit.mjs && node tests/regions.mjs && node tests/surfaces.mjs && node tests/film-structure.cjs && node tests/north-apron.cjs",
+    "test:game": "node tests/game-test.cjs"
   },
   "keywords": [],
   "author": "",

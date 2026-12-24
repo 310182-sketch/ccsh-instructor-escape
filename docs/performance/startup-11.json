@@ -1,0 +1,42 @@
+[
+  {
+    "pass": 0,
+    "version": "bc34d2a",
+    "firstFrameMs": 3045
+  },
+  {
+    "pass": 0,
+    "version": "current",
+    "firstFrameMs": 2299
+  },
+  {
+    "pass": 1,
+    "version": "current",
+    "firstFrameMs": 2060
+  },
+  {
+    "pass": 1,
+    "version": "bc34d2a",
+    "firstFrameMs": 2817
+  },
+  {
+    "pass": 2,
+    "version": "bc34d2a",
+    "firstFrameMs": 2148
+  },
+  {
+    "pass": 2,
+    "version": "current",
+    "firstFrameMs": 2208
+  },
+  {
+    "pass": 3,
+    "version": "current",
+    "firstFrameMs": 2031
+  },
+  {
+    "pass": 3,
+    "version": "bc34d2a",
+    "firstFrameMs": 2122
+  }
+]

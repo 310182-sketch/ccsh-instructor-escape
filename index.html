@@ -1,27 +1,61 @@
-<!doctype html>
-<html lang="zh-Hant">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>家齊校園｜躲避教官</title>
-  <style>
-    * { box-sizing: border-box }
-    [hidden] { display: none !important }
-    body { margin: 0; background: #193d39; color: #fff; font: 14px system-ui, sans-serif; overflow: hidden; user-select: none }
-    canvas { display: block; touch-action: none }
-    button { cursor: pointer; border: 0; border-radius: 9px; padding: 9px 13px; color: inherit; background: #ffffff17; font: inherit }
-    button:hover, button:focus-visible { background: #c6efbc; color: #163d34 }
-    button:focus-visible, select:focus-visible { outline: 3px solid #ffe696; outline-offset: 2px }
-    header, footer, aside { position: fixed; z-index: 2; background: #102e2de8; backdrop-filter: blur(12px); box-shadow: 0 6px 24px #13242125 }
-    header { top: 18px; left: 18px; border-radius: 16px; padding: 12px 16px; font-size: 18px; font-weight: 700; letter-spacing: 1px }
-    header small { display: block; margin-bottom: 4px; color: #bef0cd; font: 700 10px system-ui, sans-serif; letter-spacing: 1.5px }
-    aside { top: 18px; right: 18px; border-radius: 16px; padding: 10px }
-    footer { bottom: 18px; left: 50%; transform: translateX(-50%); border-radius: 16px; padding: 10px 14px; white-space: nowrap; text-align: center }
-    footer button { margin: 2px }
-    #mode { background: #c6efbc; color: #163d34 }
-    #hint { margin-top: 7px; color: #d2e1df; font-size: 12px }
-    select { position: fixed; z-index: 2; top: 99px; left: 18px; max-width: 200px; border: 0; border-radius: 10px; padding: 10px; background: #153a37ef; color: #fff; font: inherit }
-    #pad { display: none }
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>家齊校園｜躲避教官</title>
+<style>
+body{margin:0;background:#193d39;color:white;font:14px system-ui;overflow:hidden;user-select:none}body>canvas{max-width:100vw;max-height:100dvh}canvas{display:block;touch-action:none}header,footer,aside{position:fixed;background:#102e2de8;backdrop-filter:blur(12px);padding:14px 18px;border-radius:16px;box-shadow:0 6px 24px #13242125}header{top:18px;left:18px;font-size:19px;font-weight:600;letter-spacing:2px}small{display:block;font:11px system-ui;color:#bef0cd;letter-spacing:1px;margin-bottom:5px}footer{bottom:18px;left:50%;transform:translateX(-50%);white-space:nowrap;text-align:center}aside{right:18px;top:18px;padding:10px}button{cursor:pointer;border:none;background:#ffffff17;color:white;border-radius:9px;padding:9px 13px;font:inherit;margin:2px}button:hover,#mode{background:#c6efbc;color:#163d34}#hint{margin-top:8px;font-size:12px;color:#d2e1df}#pad{display:none}@media(pointer:coarse),(max-width:650px){aside{display:none}footer{bottom:8px;padding:6px}#hint{display:none}button{padding:7px}}
+select{position:fixed;left:18px;top:105px;background:#153a37ef;color:white;border:0;border-radius:10px;padding:10px;font:14px system-ui;max-width:200px}.air aside,.air #pad,.air select,.air header,.air #hint,#angle{display:none}
+.air #angle{display:block;position:fixed;right:10px;top:8px;color:white;background:#153a37}
+.air footer{bottom:6px;padding:5px}
+.air:before{content:"↑ 北";position:fixed;top:10px;left:12px;background:#153a37;padding:7px 12px;border-radius:10px}
+@media(max-width:440px){.air footer button{font-size:12px;padding:8px 5px}}
+#names,.tag{display:none}.air #names{display:block;position:fixed;right:112px;top:8px;background:#153a37;color:white}
+.air .tag{display:block;position:fixed;transform:translate(-50%,-50%);pointer-events:none;background:#123732e8;border:1px solid #ffffff65;color:#fff9df;border-radius:5px;font:600 clamp(10px,1.4vw,14px) system-ui;padding:3px 5px;white-space:nowrap}
+.noNames .tag{display:none}
+@media(max-width:700px),(max-height:510px){.air .tag{font-size:10px;padding:1px 2px}.tag:nth-last-child(9),.tag:nth-last-child(5),.tag:nth-last-child(2){writing-mode:vertical-rl}}
+#routeHint{position:fixed;z-index:3;top:154px;left:18px;padding:8px 12px;background:#123932eb;color:#ffe4a0;border-radius:10px;pointer-events:none;font-size:13px}
+@media(max-height:520px){#routeHint{top:9px;left:50%;transform:translateX(-50%);white-space:nowrap}}
+
+#touchTip,#touchTip b,.air #touchTip span{display:none}
+.air #touchTip b{display:inline;font-weight:inherit}
+#resetView{position:fixed;right:14px;bottom:calc(78px + env(safe-area-inset-bottom));background:#153a37ef;min-height:44px}
+button,select,footer,#pad{z-index:4}
+button{touch-action:manipulation}
+header,.air:before,#touchTip{pointer-events:none}
+@media(pointer:coarse),(max-width:650px){
+ body{overscroll-behavior:none;-webkit-user-select:none;-webkit-touch-callout:none}
+ header{top:10px;left:12px;font-size:15px;padding:10px 13px}
+ select{top:80px;left:12px;height:44px;font-size:16px;max-width:195px}
+ #routeHint{left:12px;top:132px;max-width:85vw}
+ footer,.air footer{bottom:calc(8px + env(safe-area-inset-bottom));padding:4px;display:flex;max-width:calc(100vw - 18px);gap:2px}
+ footer button,.air footer button{font-size:clamp(12px,3.5vw,15px);padding:0 clamp(4px,1.8vw,10px);margin:0;min-height:44px;min-width:44px}
+ #pad{display:grid;place-items:center;position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:18px;width:clamp(100px,29vw,128px);aspect-ratio:1;border-radius:50%;background:#102e2da8;border:1px solid #fff9;box-shadow:inset 0 0 0 9px #ffffff10;touch-action:none}
+ #pad span{width:39%;height:39%;background:#c6efbc;border-radius:50%;box-shadow:0 2px 8px #102e2d66;pointer-events:none}
+ .air #names,.air #angle{min-height:44px}
+}
+@media(max-width:355px),(max-height:500px){
+ #touchTip{display:none}
+ footer button,.air footer button{padding:0 4px;font-size:12px}
+}
+@media(max-height:500px) and (pointer:coarse){
+ header{display:none}
+ select{top:8px}
+ #routeHint{top:12px;left:auto;right:8px;transform:none;max-width:49vw;white-space:normal}
+}
+#more{display:none}
+@media(pointer:coarse),(max-width:650px){
+ header,#touchTip,body:not(.expanded) select,body:not(.expanded) footer button:not(#mode){display:none}
+ #routeHint{top:12px}
+ #pad{bottom:calc(22px + env(safe-area-inset-bottom));opacity:.22;transition:opacity .22s;box-shadow:none}
+ #pad span{background:white;width:31%;height:31%}
+ #pad.held{opacity:.92;transition-duration:.06s}
+ #more,body:not(.expanded) footer,body:not(.expanded).air footer{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));margin:0;padding:0;border-radius:22px;background:#102e2d85;backdrop-filter:blur(9px);box-shadow:none}
+ #more{display:block;right:14px;width:44px;height:44px;font-size:18px;letter-spacing:1px}
+ body:not(.expanded) footer{left:auto;right:64px;transform:none}
+ body:not(.expanded) #mode{background:transparent;color:white;padding:0 11px;font-size:13px}
+ #resetView{bottom:calc(70px + env(safe-area-inset-bottom));right:14px;background:#102e2d99;border-radius:24px}
+ .expanded footer,.expanded.air footer{bottom:calc(72px + env(safe-area-inset-bottom))}
+ .expanded select{top:auto;bottom:calc(132px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:90vw}
+ .expanded #pad,.expanded #resetView{display:none}
+ .air #names,.air #angle,.air:before{background:#102e2d99}
+}
     #game-hud { position: fixed; z-index: 4; top: 214px; right: 18px; width: 228px; padding: 14px 15px; border: 1px solid #c9e5bd42; border-radius: 16px; background: #102e2def; box-shadow: 0 8px 28px #10271d35; pointer-events: none }
     .hud-kicker { margin-bottom: 9px; color: #b8e5c0; font-size: 10px; font-weight: 800; letter-spacing: 1.8px }
     .hud-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 5px 0; color: #d1e5d8; font-size: 12px }
@@ -37,74 +71,76 @@
     #game-action { width: 100%; margin: 0; padding: 13px; border-radius: 11px; color: #173c30; background: #d4ecae; font-size: 15px; font-weight: 800 }
     #game-action:hover, #game-action:focus-visible { background: #e6f8c6 }
     .game-controls { margin: 14px 0 0; color: #bdd2c7; font-size: 12px; line-height: 1.6; text-align: center }
-    .playing footer, .playing select { display: none }
-    .air aside, .air #pad, .air select, .air header, .air #hint, #angle { display: none }
-    .air #angle { display: block; position: fixed; z-index: 4; top: 8px; right: 10px; background: #153a37; color: #fff }
-    .air footer { bottom: 6px; padding: 5px }
-    .air::before { content: "↑ 北"; position: fixed; z-index: 4; top: 10px; left: 12px; padding: 7px 12px; border-radius: 10px; background: #153a37 }
-    #names, .tag { display: none }
-    .air #names { display: block; position: fixed; z-index: 4; top: 8px; right: 112px; background: #153a37; color: #fff }
-    .air .tag { display: block; position: fixed; z-index: 2; transform: translate(-50%, -50%); padding: 3px 5px; border: 1px solid #ffffff65; border-radius: 5px; background: #123732e8; color: #fff9df; font: 600 clamp(10px, 1.4vw, 14px) system-ui, sans-serif; white-space: nowrap; pointer-events: none }
-    .noNames .tag { display: none }
-    @media (pointer: coarse), (max-width: 650px) {
-      header { top: 10px; left: 10px; max-width: 45vw; padding: 9px 11px; border-radius: 12px; font-size: 15px }
-      header small { font-size: 9px }
-      aside { display: none }
-      .playing aside { display: block; top: auto; right: 10px; bottom: 12px; width: 150px; padding: 5px; border-radius: 12px }
-      .playing aside #map { width: 140px; height: auto }
-      select { top: 76px; left: 10px; max-width: 36vw; padding: 8px; font-size: 12px }
-      footer { bottom: 8px; max-width: calc(100vw - 12px); padding: 5px }
-      footer button { margin: 1px; padding: 7px 5px; font-size: 12px }
-      #hint { display: none }
-      #pad { display: block; position: fixed; z-index: 4; bottom: 60px; left: 10px; text-align: center; touch-action: none }
-      #pad button { width: 45px; margin: 1px; padding: 6px; background: #153a37dd; color: #fff; font-size: 22px; touch-action: none }
-      #pad #sprint { width: 95px; min-height: 44px; padding: 8px 6px; font-size: 13px; font-weight: 700 }
-      .playing #pad { bottom: 12px }
-      #game-hud { top: 10px; right: 10px; width: min(48vw, 195px); padding: 9px 10px; border-radius: 12px }
-      .hud-kicker { margin-bottom: 5px; font-size: 9px }
-      .hud-row { margin: 3px 0; font-size: 11px }
-      .hud-row strong { font-size: 12px }
-      #game-objective { margin-top: 6px; padding-top: 5px; font-size: 11px }
-      .air #game-hud { top: 53px }
-    }
-    @media (max-width: 700px), (max-height: 510px) {
-      .air .tag { padding: 1px 2px; font-size: 10px }
-      .tag:nth-last-child(9), .tag:nth-last-child(5), .tag:nth-last-child(2) { writing-mode: vertical-rl }
-    }
-  </style>
-</head>
-<body>
-  <button id="names" type="button">隱藏樓名</button>
-  <button id="angle" type="button">切換斜視</button>
-  <header><small>CCSH / CAMPUS ESCAPE</small>家齊校園・躲避教官</header>
-  <aside><canvas id="map" width="208" height="160" aria-label="校園小地圖"></canvas></aside>
-  <select aria-label="校內與沿街視角"><option disabled selected>校內與沿街視角</option></select>
+
+[hidden]{display:none!important}
+.difficulty-options{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;border:0;padding:0;margin:0 0 18px}
+.difficulty-options legend{font-size:13px;color:#d1e5d8;margin-bottom:8px}
+.difficulty-options label{display:block;cursor:pointer;border:1px solid #ffffff40;border-radius:10px;padding:10px 6px;text-align:center;font-size:14px}
+.difficulty-options label:has(input:checked){border-color:#d4ecae;background:#d4ecae20;color:#e5ffc7}
+.difficulty-options input{accent-color:#d4ecae;margin:0 3px 8px 0}
+.difficulty-options small{margin:0;font-size:10px;letter-spacing:0;line-height:1.6}
+#game-treasures{padding:0;margin:8px 0 0;list-style:none;font-size:11px;line-height:1.6;color:#ffe39c}
+#game-treasures .collected{color:#aad6b2;text-decoration:line-through}
+@media(max-height:450px) and (pointer:coarse){
+ #game-treasures{display:flex;flex-wrap:wrap;gap:0 5px;margin-top:2px}
+ #game-treasures .treasure-name{display:none}
+}
+#game-overlay,#game-overlay *,#game-hud{box-sizing:border-box}
+#game-browse{width:100%;margin:12px 0 0;min-height:44px}
+#resumeGame{position:fixed;left:270px;top:18px;background:#d4ecae;color:#173c30;z-index:5}
+.air #resumeGame{top:60px;left:12px}
+body:not(.playing) #game-hud{display:none}
+.playing footer,.playing select,.playing #more{display:none!important}
+#sprint{display:none;touch-action:none}
+@media(pointer:coarse),(max-width:650px){
+ .playing aside{display:block;top:auto;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));width:150px;padding:5px;box-sizing:border-box}
+ .playing #map{width:140px;height:auto}
+ .playing #pad{opacity:.7}
+ .playing #sprint{display:block;position:fixed;left:25px;bottom:calc(162px + env(safe-area-inset-bottom));width:110px;min-height:44px;background:#153a37dd}
+ #game-hud{top:10px;right:10px;width:min(48vw,195px);padding:9px 10px;border-radius:12px}
+ .hud-kicker{margin-bottom:5px;font-size:9px}.hud-row{margin:3px 0;font-size:11px}.hud-row strong{font-size:12px}
+ #game-objective{margin-top:6px;padding-top:5px;font-size:11px}
+ .playing #routeHint{left:10px;top:10px;max-width:40vw;font-size:11px;transform:none}
+ .playing #resetView{bottom:calc(145px + env(safe-area-inset-bottom))}
+ #resumeGame{left:auto;right:12px;top:12px;font-size:13px;min-height:44px}
+ .air #resumeGame{top:60px;left:12px;right:auto}
+}
+@media(max-height:450px) and (pointer:coarse){
+ .playing aside{width:120px}.playing #map{width:110px}
+ #game-hud{width:195px;font-size:11px}#game-objective{display:none}
+ .playing #routeHint{left:170px;max-width:32vw}
+}
+
+</style><button id="more" aria-label="展開地點選單" aria-expanded="false">•••</button><div id="routeHint" hidden></div><button id="names">隱藏樓名</button><button id="angle">切換斜視</button><header><small>CCSH　/　臺南　·　12.18 估模</small>家齊校園・躲避教官</header>
+<aside><canvas id="map" width="208" height="160"></canvas></aside>
+<select aria-label="校內與沿街視角"><option disabled selected>校內與沿街視角</option></select><footer><button id="mode">鳥瞰</button><button>校門</button><button>操場</button><button>信義樓</button><button>仁愛樓</button><div id="hint">WASD 或方向鍵移動　·　拖曳環顧　·　Shift 快走　·　M 切換鳥瞰</div></footer>
+<div id="pad" aria-label="移動搖桿"><span></span></div>
+<button id="resetView" hidden>重設縮放</button>
+
   <section id="game-hud" aria-label="遊戲狀態" aria-live="polite">
     <div class="hud-kicker">校園任務</div>
-    <div class="hud-row"><span>收集進度</span><strong id="game-progress">0 / 3</strong></div>
+    <div class="hud-row"><span>收集進度</span><strong id="game-progress">0 / 4</strong></div>
+    <div class="hud-row"><span>難度／樓層</span><strong><span id="game-level">普通</span> · <span id="game-floor">1F</span></strong></div>
+    <div class="hud-row"><span>剩餘時間</span><strong id="game-time">7:00</strong></div>
     <div class="hud-row"><span>教官狀態</span><strong id="game-alert">巡邏中</strong></div>
-    <p id="game-objective">收集三個物品，然後回到校門。</p>
+    <p id="game-objective">到不同樓層尋寶，再回到校門。</p>
+    <ul id="game-treasures" aria-label="寶藏樓層與進度"></ul>
   </section>
-  <footer>
-    <button id="mode" type="button">鳥瞰</button>
-    <button type="button">校門</button><button type="button">操場</button><button type="button">信義樓</button><button type="button">仁愛樓</button>
-    <div id="hint">WASD 或方向鍵移動・拖曳環顧・Shift 快走・M 切換鳥瞰</div>
-  </footer>
-  <div id="pad" aria-label="移動方向鍵">
-    <button type="button" data-k="KeyW" aria-label="向前">↑</button><br>
-    <button type="button" data-k="KeyA" aria-label="向左">←</button><button type="button" data-k="KeyS" aria-label="向後">↓</button><button type="button" data-k="KeyD" aria-label="向右">→</button><br>
-    <button id="sprint" type="button" data-k="ShiftLeft" aria-label="長按快跑">長按快跑</button>
-  </div>
   <section id="game-overlay" role="dialog" aria-modal="true" aria-labelledby="game-overlay-title" aria-describedby="game-overlay-message">
     <div class="game-card">
       <p class="game-kicker">CCSH / 校園挑戰</p>
       <h1 id="game-overlay-title">躲避教官</h1>
-      <p id="game-overlay-message">收集三個黃色發光物品，再回到校門！黃色扇形是教官的視野，變紅代表他正在追你。</p>
-      <div class="game-steps" aria-label="遊戲玩法"><span>探索校園</span><span>躲避教官</span><span>收集物品</span></div>
+      <p id="game-overlay-message">寶藏藏在不同樓層！從校門內電梯旁的樓梯上樓，收齊後回到 1F 校門。教官目前在地面巡邏；黃色扇形變紅代表正在追你。</p>
+      <fieldset class="difficulty-options">
+        <legend>選擇挑戰難度</legend>
+        <label><input type="radio" name="difficulty" value="easy">簡單<small>3 個 · 1–3F<br>不限時 · 全部標點</small></label>
+        <label><input type="radio" name="difficulty" value="normal" checked>普通<small>4 個 · 1–4F<br>7 分鐘 · 同層標點</small></label>
+        <label><input type="radio" name="difficulty" value="hard">困難<small>5 個 · 1–5F<br>4 分鐘 · 無寶藏標點</small></label>
+      </fieldset>
       <button id="game-action" type="button">開始遊戲</button>
-      <p class="game-controls">小地圖的黃點是物品<br>電腦：WASD 移動、拖曳環顧、Shift 快走<br>手機：方向鍵移動、拖曳環顧、長按快跑</p>
+      <button id="game-browse" type="button">先自由漫遊校園</button>
+      <p class="game-controls">難度越高，教官越快、看得越遠、追得越久<br>寶藏必須到正確樓層、靠近才能取得<br>電腦：WASD 移動、拖曳環顧、Shift 快走<br>手機：左下搖桿移動、拖曳環顧、長按快跑</p>
     </div>
   </section>
-  <script src="campus.js"></script>
-</body>
-</html>
+<button id="sprint" type="button" aria-label="長按快跑">長按快跑</button><button id="resumeGame" hidden>開始挑戰</button>
+<script src="campus.js"></script></html>

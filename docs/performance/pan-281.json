@@ -1,0 +1,38 @@
+[
+  {
+    "version": "278",
+    "mobile": false,
+    "firstFrameMs": 1381,
+    "frames": 180,
+    "over20ms": 1,
+    "fps": 59.67,
+    "p95ms": 16.7
+  },
+  {
+    "version": "current",
+    "mobile": false,
+    "firstFrameMs": 1200,
+    "frames": 180,
+    "over20ms": 0,
+    "fps": 60,
+    "p95ms": 16.7
+  },
+  {
+    "version": "278",
+    "mobile": true,
+    "firstFrameMs": 1260,
+    "frames": 180,
+    "over20ms": 0,
+    "fps": 60,
+    "p95ms": 16.7
+  },
+  {
+    "version": "current",
+    "mobile": true,
+    "firstFrameMs": 1177,
+    "frames": 180,
+    "over20ms": 0,
+    "fps": 60,
+    "p95ms": 16.7
+  }
+]

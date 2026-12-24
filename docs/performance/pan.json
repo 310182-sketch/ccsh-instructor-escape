@@ -1,0 +1,26 @@
+[
+  {
+    "version": "fb77252",
+    "mobile": false,
+    "fps": 9.02,
+    "p95ms": 200
+  },
+  {
+    "version": "current",
+    "mobile": false,
+    "fps": 29.75,
+    "p95ms": 83.3
+  },
+  {
+    "version": "fb77252",
+    "mobile": true,
+    "fps": 11.36,
+    "p95ms": 166.6
+  },
+  {
+    "version": "current",
+    "mobile": true,
+    "fps": 48,
+    "p95ms": 49.9
+  }
+]
