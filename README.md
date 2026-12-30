@@ -10,7 +10,7 @@
 
 遊戲支援兩人合作：建立房間後分享五碼房碼，隊友加入後由房主開始。玩家位置、共用道具、教官與勝負狀態會透過 Vercel API 和 Neon PostgreSQL 同步；被抓的玩家停止移動，隊友仍可繼續。房主離線逾 30 秒時，另一位在線玩家會接手。同步目前以約 0.65 秒輪詢進行，樓層欄位先固定在可玩的地面層；新增可走樓層後再接入實際樓層高度。
 
-要啟用多人，將倉庫匯入 Vercel，為專案設定 `DATABASE_URL` 為 Neon PostgreSQL 連線字串，再部署。第一次呼叫房間 API 時會建立房間與玩家資料表。GitHub Pages 是靜態網站，無法執行此 API；在 Pages 上仍可玩單人。未設定 Neon/Vercel 時也保留單人遊戲。
+要啟用多人，將倉庫匯入 Vercel（`vercel.json` 會設定建置和 `dist/` 輸出），為專案設定 `DATABASE_URL` 為 Neon PostgreSQL 連線字串，再部署。第一次呼叫房間 API 時會建立房間與玩家資料表。GitHub Pages 是靜態網站，無法執行此 API；在 Pages 上仍可玩單人。未設定 Neon/Vercel 時也保留單人遊戲。
 
 ## 開啟與開發
 

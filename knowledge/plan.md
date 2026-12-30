@@ -17,7 +17,7 @@
 
 - 已唯讀檢查原始 ZIP，並展開到獨立專案資料夾，保留 ZIP 原檔。
 - 原專案已有校園場景、移動、碰撞、小地圖、手機方向按鈕與 Pages 工作流程；原版仍是漫遊，不是已完成的遊戲。
-- 本機 Git 倉庫已連接公開的 [遊戲倉庫](https://github.com/310182-sketch/ccsh-instructor-escape)，GitHub Pages 已發布單人版；雙人連線提交 `d4c064e` 已推送，對應 Actions 建置正在執行。
+- 本機 Git 倉庫已連接公開的 [遊戲倉庫](https://github.com/310182-sketch/ccsh-instructor-escape)，雙人房間介面已在 [GitHub Pages](https://310182-sketch.github.io/ccsh-instructor-escape/) 顯示；提交 `d4c064e` 與 `a7c45d1` 的 Actions 建置及發布均成功。Pages 無法執行房間 API，雙人實際連線仍待 Vercel/Neon 設定。
 - 單人原型、手機小地圖與快跑操作已完成，原始測試與遊戲流程測試通過。雙人房間與同步程式已實作，Neon/Vercel 的實際部署驗證待設定外部專案與連線字串。
 
 ## 路線圖
@@ -80,6 +80,7 @@
 
 ### 第八階段：Vercel 最終發布
 
+- [x] 新增 `vercel.json` 指定 Pages 相同的建置與 `dist/` 輸出，供 Vercel 匯入靜態遊戲並偵測 API 函式。
 - [ ] 設定 Vercel 專案、Neon 資料庫及伺服器環境變數。
 - [ ] 執行資料表初始化、部署與線上多人連線驗證。
 - [ ] 更新最終遊戲網址、經驗、路線圖並提交推送。
