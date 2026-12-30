@@ -37,6 +37,16 @@
     #game-action { width: 100%; margin: 0; padding: 13px; border-radius: 11px; color: #173c30; background: #d4ecae; font-size: 15px; font-weight: 800 }
     #game-action:hover, #game-action:focus-visible { background: #e6f8c6 }
     .game-controls { margin: 14px 0 0; color: #bdd2c7; font-size: 12px; line-height: 1.6; text-align: center }
+    #room-panel { margin: 18px 0 10px; padding: 14px; border: 1px solid #c1e5bf36; border-radius: 13px; background: #ffffff0a }
+    #room-panel label { display: block; margin-bottom: 6px; color: #d8ead9; font-size: 12px }
+    #room-panel input { min-width: 0; width: 100%; margin: 0 0 8px; padding: 10px; border: 1px solid #ffffff30; border-radius: 8px; background: #0b2927; color: #fff; font: inherit }
+    #room-code { text-transform: uppercase; letter-spacing: 2px }
+    #room-panel button { width: 100%; margin: 3px 0; background: #ffffff19 }
+    #room-status { min-height: 20px; margin: 8px 0 0; color: #c8e5ca; font-size: 12px; line-height: 1.5; overflow-wrap: anywhere }
+    #game-players { color: #7fd2fa !important }
+    #room-leave { display: none; margin-top: 6px; color: #ffe2c5; pointer-events: auto }
+    #room-disconnect { display: none; position: fixed; z-index: 6; top: 135px; left: 18px; padding: 7px 10px; color: #ffe2c5; background: #102e2de8 }
+    .playing #room-disconnect { display: block }
     .playing footer, .playing select { display: none }
     .air aside, .air #pad, .air select, .air header, .air #hint, #angle { display: none }
     .air #angle { display: block; position: fixed; z-index: 4; top: 8px; right: 10px; background: #153a37; color: #fff }
@@ -53,6 +63,7 @@
       .playing aside { display: block; top: auto; right: 10px; bottom: 12px; width: 150px; padding: 5px; border-radius: 12px }
       .playing aside #map { width: 140px; height: auto }
       select { top: 76px; left: 10px; max-width: 36vw; padding: 8px; font-size: 12px }
+      #room-disconnect { top: 112px; left: 10px; font-size: 11px }
       footer { bottom: 8px; max-width: calc(100vw - 12px); padding: 5px }
       footer button { margin: 1px; padding: 7px 5px; font-size: 12px }
       #hint { display: none }
@@ -77,12 +88,14 @@
   <button id="names" type="button">隱藏樓名</button>
   <button id="angle" type="button">切換斜視</button>
   <header><small>CCSH / CAMPUS ESCAPE</small>家齊校園・躲避教官</header>
+  <button id="room-disconnect" type="button">離開雙人房間</button>
   <aside><canvas id="map" width="208" height="160" aria-label="校園小地圖"></canvas></aside>
   <select aria-label="校內與沿街視角"><option disabled selected>校內與沿街視角</option></select>
   <section id="game-hud" aria-label="遊戲狀態" aria-live="polite">
     <div class="hud-kicker">校園任務</div>
     <div class="hud-row"><span>收集進度</span><strong id="game-progress">0 / 3</strong></div>
     <div class="hud-row"><span>教官狀態</span><strong id="game-alert">巡邏中</strong></div>
+    <div class="hud-row"><span>連線玩家</span><strong id="game-players">單人</strong></div>
     <p id="game-objective">收集三個物品，然後回到校門。</p>
   </section>
   <footer>
@@ -101,6 +114,16 @@
       <h1 id="game-overlay-title">躲避教官</h1>
       <p id="game-overlay-message">收集三個黃色發光物品，再回到校門！黃色扇形是教官的視野，變紅代表他正在追你。</p>
       <div class="game-steps" aria-label="遊戲玩法"><span>探索校園</span><span>躲避教官</span><span>收集物品</span></div>
+      <div id="room-panel">
+        <label for="player-name">玩家暱稱</label>
+        <input id="player-name" maxlength="18" autocomplete="nickname" placeholder="輸入暱稱">
+        <button id="room-create" type="button">建立雙人房間</button>
+        <label id="room-code-label" for="room-code">或輸入隊友房碼</label>
+        <input id="room-code" maxlength="5" autocomplete="off" placeholder="5 碼房間代碼">
+        <button id="room-join" type="button">加入房間</button>
+        <p id="room-status" aria-live="polite">雙人連線需要部署至 Vercel 並設定 Neon 資料庫。</p>
+        <button id="room-leave" type="button">離開房間</button>
+      </div>
       <button id="game-action" type="button">開始遊戲</button>
       <p class="game-controls">小地圖的黃點是物品<br>電腦：WASD 移動、拖曳環顧、Shift 快走<br>手機：方向鍵移動、拖曳環顧、長按快跑</p>
     </div>

@@ -131,26 +131,28 @@ function findPath(free, fromX,fromZ,toX,toZ) {
   return []
 }
 
-export function createGame({scene,free,elevation,gate,onChange,onEnd}) {
+export function createGame({scene,free,elevation,gate,onChange,onEnd,playerId='local'}) {
   const instructor=createInstructor();scene.add(instructor.group)
   const items=landmarks.map(spec=>({...spec,...createItem(),collected:false}))
   for(const item of items){scene.add(item.group);item.group.position.set(item.x,elevation(item.x,item.z),item.z)}
   const exit=new T.Mesh(new T.TorusGeometry(2.5,.16,10,48),new T.MeshBasicMaterial({color:0x67ff95}))
   exit.rotation.x=Math.PI/2;exit.position.set(gate,.08,75);scene.add(exit)
   let phase='idle',mode='patrol',count=0,px=gate,pz=77,guardX=10,guardZ=17,heading=0
+  let players=[{id:playerId,name:'玩家 1',slot:1,x:px,z:pz,caught:false}],caughtPlayers=new Set()
   let waypoint=1,path=[],pathTimer=0,lostTime=0,searchTime=0,lastSeen=null,elapsed=0
   let lastSignature=''
   function notify(){
-    const s=state(),signature=[s.phase,s.mode,s.count].join(',')
+    const s=state(),signature=[s.phase,s.mode,s.count,s.players.map(player=>`${player.id}:${player.caught}`).join('|')].join(',')
     if(signature!==lastSignature){lastSignature=signature;onChange(s)}
   }
-  function state(){return {phase,mode,count,player:{x:px,z:pz},instructor:{x:guardX,z:guardZ,heading},items:items.map(({name,x,z,collected})=>({name,x,z,collected}))}}
+  function state(){return {phase,mode,count,player:{x:px,z:pz},players:players.map(player=>({...player})),instructor:{x:guardX,z:guardZ,heading},items:items.map(({name,x,z,collected})=>({name,x,z,collected}))}}
   function end(result){
     if(phase!=='playing')return
     phase=result;notify();onEnd(result)
   }
   function start(){
-    phase='playing';mode='patrol';count=0;px=gate;pz=77
+    phase='playing';mode='patrol';count=0;px=gate;pz=77;caughtPlayers=new Set()
+    players=[{id:playerId,name:'玩家 1',slot:1,x:px,z:pz,caught:false}]
     guardX=patrol[0][0];guardZ=patrol[0][1];heading=-Math.PI/2;waypoint=1
     path=[];pathTimer=0;lostTime=0;searchTime=0;lastSeen=null;elapsed=0
     for(const item of items){item.collected=false;item.group.visible=true}
@@ -159,20 +161,32 @@ export function createGame({scene,free,elevation,gate,onChange,onEnd}) {
     lastSignature='';notify()
   }
   function update(dt,player){
-    px=player.x;pz=player.z
+    const incoming=Array.isArray(player)?player:[{id:playerId,x:player.x,z:player.z}]
+    players=incoming.map((value,index)=>({
+      id:String(value.id||`player-${index+1}`),name:String(value.name||`玩家 ${index+1}`),slot:Number(value.slot||index+1),floor:Number(value.floor)||0,
+      x:Number(value.x)||0,z:Number(value.z)||0,caught:Boolean(value.caught)||caughtPlayers.has(String(value.id||`player-${index+1}`))
+    }))
+    for(const value of players)if(value.caught)caughtPlayers.add(value.id)
+    const local=players.find(value=>value.id===playerId)||players[0]
+    if(local){px=local.x;pz=local.z}
     if(phase!=='playing')return
+    const activePlayers=players.filter(value=>!value.caught)
+    if(!activePlayers.length){end('lost');return}
     dt=Math.min(Math.max(0,dt),.075);elapsed+=dt
     for(const item of items)if(!item.collected){
       item.diamond.rotation.y+=dt*1.6;item.diamond.position.y=1.25+Math.sin(elapsed*2)*.15
-      if(Math.hypot(px-item.x,pz-item.z)<2){item.collected=true;item.group.visible=false;count++;exit.visible=count===items.length;notify()}
+      if(activePlayers.some(value=>Math.hypot(value.x-item.x,value.z-item.z)<2)){item.collected=true;item.group.visible=false;count++;exit.visible=count===items.length;notify()}
     }
-    if(count===items.length&&Math.hypot(px-gate,pz-75)<3.3){end('won');return}
-    const dx=px-guardX,dz=pz-guardZ,dist=Math.hypot(dx,dz)
-    const dot=dist?(dx*Math.sin(heading)+dz*Math.cos(heading))/dist:1
-    const seen=dist<16&&dot>=Math.cos(Math.PI/4)&&clearLine(free,guardX,guardZ,px,pz)
+    if(count===items.length&&activePlayers.some(value=>Math.hypot(value.x-gate,value.z-75)<3.3)){end('won');return}
+    const spotted=activePlayers.map(value=>{
+      const dx=value.x-guardX,dz=value.z-guardZ,dist=Math.hypot(dx,dz)
+      const dot=dist?(dx*Math.sin(heading)+dz*Math.cos(heading))/dist:1
+      return {value,dist,seen:dist<16&&dot>=Math.cos(Math.PI/4)&&clearLine(free,guardX,guardZ,value.x,value.z)}
+    }).filter(value=>value.seen).sort((a,b)=>a.dist-b.dist)[0]
+    const seen=Boolean(spotted)
     if(seen){
       if(mode!=='chase'){mode='chase';path=[];pathTimer=0;notify()}
-      lostTime=0;lastSeen=[px,pz]
+      lostTime=0;lastSeen=[spotted.value.x,spotted.value.z]
     } else if(mode==='chase'){
       lostTime+=dt
       if(lostTime>3){mode='search';searchTime=0;path=[];pathTimer=0;notify()}
@@ -201,16 +215,38 @@ export function createGame({scene,free,elevation,gate,onChange,onEnd}) {
     instructor.cone.material.color.setHex(mode==='chase'?0xff5f55:0xf9df5b)
     instructor.leftArm.rotation.x=Math.sin(elapsed*8)*.25
     instructor.rightArm.rotation.x=-instructor.leftArm.rotation.x
-    if(Math.hypot(px-guardX,pz-guardZ)<1.25)end('lost')
+    let caught=false
+    for(const value of activePlayers)if(Math.hypot(value.x-guardX,value.z-guardZ)<1.25){value.caught=true;caughtPlayers.add(value.id);caught=true}
+    if(caught){notify();if(players.every(value=>value.caught)){end('lost');return}}
+  }
+  function applySnapshot(snapshot){
+    if(!snapshot||typeof snapshot!=='object')return
+    const wasPlaying=phase==='playing'
+    phase=snapshot.phase||phase;mode=snapshot.mode||mode;count=Math.max(0,Math.min(items.length,Number(snapshot.count)||0))
+    if(Array.isArray(snapshot.players))players=snapshot.players.map(value=>({...value,caught:Boolean(value.caught)}))
+    for(const value of players)if(value.caught)caughtPlayers.add(value.id)
+    const local=players.find(value=>value.id===playerId)||players[0]
+    if(local){px=Number(local.x)||0;pz=Number(local.z)||0}
+    if(snapshot.instructor){guardX=Number(snapshot.instructor.x)||0;guardZ=Number(snapshot.instructor.z)||0;heading=Number(snapshot.instructor.heading)||0}
+    if(Array.isArray(snapshot.items))for(let i=0;i<items.length;i++){
+      const value=snapshot.items[i]
+      if(value){items[i].collected=Boolean(value.collected);items[i].group.visible=phase==='playing'&&!items[i].collected}
+    }
+    instructor.group.position.set(guardX,elevation(guardX,guardZ),guardZ);instructor.group.rotation.y=heading
+    instructor.group.visible=phase==='playing';instructor.cone.material.color.setHex(mode==='chase'?0xff5f55:0xf9df5b)
+    exit.visible=phase==='playing'&&count===items.length
+    notify()
+    if(wasPlaying&&phase!=='playing')onEnd(phase)
   }
   function drawMap(ctx){
     if(phase!=='playing')return
     for(const item of items)if(!item.collected){ctx.beginPath();ctx.arc(item.x,item.z,2,0,Math.PI*2);ctx.fillStyle='#ffd65a';ctx.fill()}
     ctx.beginPath();ctx.arc(guardX,guardZ,2.5,0,Math.PI*2);ctx.fillStyle=mode==='chase'?'#ff574b':'#157941';ctx.fill()
     if(count===items.length){ctx.beginPath();ctx.arc(gate,75,3,0,Math.PI*2);ctx.strokeStyle='#52e88a';ctx.lineWidth=1.5;ctx.stroke()}
+    for(const player of players)if(player.id!==playerId&&!player.caught){ctx.beginPath();ctx.arc(player.x,player.z,2.2,0,Math.PI*2);ctx.fillStyle='#57c8ff';ctx.fill()}
   }
   function setInstructor(x,z,h=heading){guardX=x;guardZ=z;heading=h;path=[];pathTimer=0;instructor.group.position.set(x,elevation(x,z),z);instructor.group.rotation.y=h}
   function setCollected(n){count=0;items.forEach((item,i)=>{item.collected=i<n;item.group.visible=!item.collected;if(item.collected)count++});exit.visible=count===items.length;notify()}
   instructor.group.visible=false;items.forEach(item=>item.group.visible=false);exit.visible=false
-  return {start,update,state,drawMap,setInstructor,setCollected}
+  return {start,update,state,snapshot:state,applySnapshot,drawMap,setInstructor,setCollected}
 }

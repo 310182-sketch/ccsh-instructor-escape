@@ -99,6 +99,39 @@ async function start(page) { await page.evaluate(() => document.querySelector('#
     await start(page)
     assert.equal((await state(page)).count, 0)
     assert.ok((await state(page)).items.every(item => !item.collected))
+
+    // Either teammate can collect a shared item; catching one player does not end the round.
+    await page.evaluate(() => {
+      const game = window.__CCSH_TEST_HOOK__
+      game.start()
+      const item = game.getItems()[0]
+      const gate = game.state().player
+      game.update(.075, [
+        { id: 'local', name: '房主', slot: 1, x: gate.x, z: 77 },
+        { id: 'buddy', name: '隊友', slot: 2, x: item.x, z: item.z }
+      ])
+    })
+    assert.equal((await state(page)).count, 1, 'either player can collect a shared item')
+    const startPosition = (await state(page)).player
+    await page.evaluate(({x,z}) => {
+      const game = window.__CCSH_TEST_HOOK__
+      game.setInstructor(x,z,Math.PI)
+      game.update(.075, [
+        { id: 'local', name: '房主', slot: 1, x, z },
+        { id: 'buddy', name: '隊友', slot: 2, x: x + 7, z }
+      ])
+    }, startPosition)
+    assert.equal((await state(page)).phase, 'playing', 'one caught player leaves the teammate in the round')
+    assert.equal((await state(page)).players.filter(player => player.caught).length, 1)
+    await page.evaluate(({x,z}) => {
+      const game = window.__CCSH_TEST_HOOK__
+      game.setInstructor(x + 7,z,Math.PI)
+      game.update(.075, [
+        { id: 'local', name: '房主', slot: 1, x, z },
+        { id: 'buddy', name: '隊友', slot: 2, x: x + 7, z }
+      ])
+    }, startPosition)
+    assert.equal((await state(page)).phase, 'lost', 'the round ends only after both players are caught')
     await desktop.close()
 
     // Exercise real multitouch: holding the run button must make forward movement faster.
@@ -145,7 +178,7 @@ async function start(page) { await page.evaluate(() => document.querySelector('#
       assert.equal(await mobilePage.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
     }
     await mobile.close()
-    console.log('Game flow, guard movement/visibility, collection, victory, restart, touch and release bundle passed.')
+    console.log('Single-player flow, shared pickups, two-player capture, touch, and release bundle passed.')
   } finally {
     await browser.close()
   }

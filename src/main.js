@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {createGame} from './game.js'
+import {createMultiplayer,savedPlayerName,savePlayerName} from './multiplayer.js'
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(69,1,.06,600),r=new T.WebGLRenderer({antialias:true})
 document.body.append(r.domElement)
 function resize(){r.setPixelRatio(Math.min(1.6,devicePixelRatio));r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
@@ -1076,33 +1077,110 @@ el.onlostpointercapture=()=>drag=null
 el.onpointermove=e=>{if(drag&&!topView){
  yaw-=(e.clientX-drag[0])*.005;pitch=T.MathUtils.clamp(pitch-(e.clientY-drag[1])*.005,-1.3,1.3);drag=[e.clientX,e.clientY]}}
 function free(u,v){return Math.abs(u)<98&&v>-79&&v<81&&!walls.some(([i,j,w,d,diag])=>diag?Math.abs((u-i+v-j)*L)<w&&Math.abs((v-j-u+i)*L)<d:Math.abs(u-i)<w&&Math.abs(v-j)<d)}
-const gameProgress=document.querySelector('#game-progress'),gameAlert=document.querySelector('#game-alert'),gameObjective=document.querySelector('#game-objective')
+const gameProgress=document.querySelector('#game-progress'),gameAlert=document.querySelector('#game-alert'),gameObjective=document.querySelector('#game-objective'),gamePlayers=document.querySelector('#game-players')
 const gameOverlay=document.querySelector('#game-overlay'),gameOverlayTitle=document.querySelector('#game-overlay-title'),gameOverlayMessage=document.querySelector('#game-overlay-message'),gameAction=document.querySelector('#game-action')
+const roomStatus=document.querySelector('#room-status'),roomCodeInput=document.querySelector('#room-code'),playerNameInput=document.querySelector('#player-name')
+playerNameInput.value=savedPlayerName()
+const multiplayer=createMultiplayer({
+ onChange:state=>{
+  gamePlayers.textContent=state.connected?`${state.players.length} / 2 人`:'單人'
+  document.querySelector('#room-disconnect').hidden=!state.connected
+  document.querySelector('#room-leave').style.display=state.connected?'block':'none'
+  document.querySelector('#room-create').hidden=state.connected
+  document.querySelector('#room-join').hidden=state.connected
+  playerNameInput.hidden=state.connected
+  playerNameInput.previousElementSibling.hidden=state.connected
+  document.querySelector('#room-code-label').textContent=state.connected?'把這組房碼分享給隊友':'或輸入隊友房碼'
+  if(state.room){
+   const names=state.players.map(value=>value.name).join('、')
+   roomStatus.textContent=`房碼 ${state.room.code} · ${state.host?'你是房主':'等待房主'}${names?` · ${names}`:''}`
+   roomCodeInput.value=state.room.code
+   if(game.state().phase!=='playing'){
+    gameAction.disabled=!state.host||state.players.length<2
+    gameAction.textContent=state.host?(state.players.length<2?'等待隊友加入':'開始雙人遊戲'):'等待房主開始'
+   }
+  }else{
+   gameAction.disabled=false;gameAction.textContent='開始單人遊戲'
+  }
+ },
+ onSnapshot:data=>{
+  if(multiplayer.host)return
+  if(data.room.gameState)game.applySnapshot(data.room.gameState)
+  if(data.room.gameState?.phase==='playing'){
+   gameOverlay.hidden=true;document.body.classList.add('playing')
+  }
+ },
+ onError:error=>{roomStatus.textContent=`連線中斷：${error.message}。正在重試。`}
+})
 const game=createGame({scene,free,elevation,gate,
+ playerId:multiplayer.id,
  onChange:state=>{
   gameProgress.textContent=state.count+' / 3'
   gameAlert.textContent=state.mode==='chase'?'教官追來了！':state.mode==='search'?'教官正在找你':'巡邏中'
-  gameObjective.textContent=state.count===3?'物品收集完成，回校門！':'收集三個物品，然後回到校門。'
+  const self=state.players.find(value=>value.id===multiplayer.id)
+  gameObjective.textContent=self?.caught?'你被教官抓到了，隊友仍可繼續！':state.count===3?'物品收集完成，回校門！':'收集三個物品，然後回到校門。'
  },
  onEnd:result=>{
   gameOverlayTitle.textContent=result==='won'?'成功逃出校園！':'被教官抓到了！'
-  gameOverlayMessage.textContent=result==='won'?'你收集了所有物品，平安回到校門。':'別灰心，利用建築遮住視線，再試一次。'
-  gameAction.textContent='再玩一次';gameOverlay.hidden=false;keys={};drag=null
+  const localCaught=game.state().players.find(value=>value.id===multiplayer.id)?.caught
+  gameOverlayMessage.textContent=result==='won'?'你們收集了所有物品，平安回到校門。':localCaught&&multiplayer.connected?'兩位玩家都被教官抓到了，再和隊友試一次。':'別灰心，利用建築遮住視線，再試一次。'
+  gameAction.textContent=multiplayer.connected?(multiplayer.host?'房主重新開始':'等待房主重新開始'):'再玩一次'
+  gameAction.disabled=multiplayer.connected&&!multiplayer.host
+  gameOverlay.hidden=false;keys={};drag=null
  }
 })
-function startGame(){
+const remoteAvatars=new Map()
+const avatarMaterials=[new T.MeshStandardMaterial({color:0x58b6dc,roughness:.75}),new T.MeshStandardMaterial({color:0xe49c59,roughness:.75})]
+function updateRemoteAvatars(players){
+ const visible=new Set()
+ for(const player of players){
+  if(player.id===multiplayer.id||player.caught)continue
+  visible.add(player.id)
+  let avatar=remoteAvatars.get(player.id)
+  if(!avatar){
+   avatar=new T.Group()
+   const shirt=new T.Mesh(new T.CapsuleGeometry(.25,.55,3,7),avatarMaterials[(player.slot-1)%avatarMaterials.length]);shirt.position.y=1.05;avatar.add(shirt)
+   const head=new T.Mesh(new T.SphereGeometry(.18,10,8),new T.MeshStandardMaterial({color:0xd3a17d}));head.position.y=1.55;avatar.add(head)
+   scene.add(avatar);remoteAvatars.set(player.id,avatar)
+  }
+  avatar.visible=true;avatar.position.set(player.x,elevation(player.x,player.z),player.z)
+ }
+ for(const [id,avatar] of remoteAvatars)if(!visible.has(id))avatar.visible=false
+}
+async function startGame(){
+ if(multiplayer.connected){
+  if(!multiplayer.host||multiplayer.players.length<2)return
+  multiplayer.startPolling(()=>game.state())
+ }
  if(topView)toggle()
  x=gate;z=77;yaw=0;pitch=.27;lookout=0;keys={};drag=null
  game.start();document.body.classList.add('playing');gameOverlay.hidden=true
 }
 gameAction.onclick=startGame
+document.querySelector('#room-create').onclick=async()=>{
+ const name=playerNameInput.value.trim()||'同學';savePlayerName(name);roomStatus.textContent='正在建立房間…'
+ try{await multiplayer.create(name);multiplayer.startPolling(()=>game.state())}
+ catch(error){roomStatus.textContent=`建立失敗：${error.message}`}
+}
+document.querySelector('#room-join').onclick=async()=>{
+ const name=playerNameInput.value.trim()||'同學';savePlayerName(name);roomStatus.textContent='正在加入房間…'
+ try{await multiplayer.join(roomCodeInput.value,name);multiplayer.startPolling(()=>game.state())}
+ catch(error){roomStatus.textContent=`加入失敗：${error.message}`}
+}
+async function leaveRoom(){
+ await multiplayer.leave();document.body.classList.remove('playing');gameOverlay.hidden=false;roomStatus.textContent='已離開房間。'
+ gameOverlayTitle.textContent='躲避教官';gameOverlayMessage.textContent='收集三個黃色發光物品，再回到校門！黃色扇形是教官的視野，變紅代表他正在追你。'
+ gameAction.disabled=false;gameAction.textContent='開始單人遊戲'
+}
+document.querySelector('#room-leave').onclick=leaveRoom
+document.querySelector('#room-disconnect').onclick=leaveRoom
 // Production builds replace this compile-time constant with false and remove the hooks.
 if(typeof __CCSH_TEST__ !== 'undefined' && __CCSH_TEST__){
  window.__CCSH_TEST_HOOK__={
   start:startGame,state:game.state,
   setPlayer:(u,v)=>{x=u;z=v;lookout=0},
   setInstructor:game.setInstructor,setCollected:game.setCollected,
-  update:dt=>game.update(dt,{x,z}),getItems:()=>game.state().items,
+  update:(dt,players)=>game.update(dt,players||{x,z}),getItems:()=>game.state().items,
   isFree:free
  }
 }
@@ -1111,7 +1189,8 @@ function frame(now){
  const dt=Math.min(.075,(now-last)/1000);last=now
  const f=Number(!!(keys.KeyW||keys.ArrowUp))-Number(!!(keys.KeyS||keys.ArrowDown)),s=Number(!!(keys.KeyD||keys.ArrowRight))-Number(!!(keys.KeyA||keys.ArrowLeft))
  const phase=game.state().phase
- const speed=(phase==='won'||phase==='lost'?0:dt)*(keys.ShiftLeft||keys.ShiftRight?10:4.8)/Math.max(1,Math.hypot(f,s))
+ const localCaught=game.state().players.find(value=>value.id===multiplayer.id)?.caught
+ const speed=(phase==='won'||phase==='lost'||localCaught?0:dt)*(keys.ShiftLeft||keys.ShiftRight?10:4.8)/Math.max(1,Math.hypot(f,s))
  const dx=speed*(s*Math.cos(yaw)-f*Math.sin(yaw)),dz=speed*(-f*Math.cos(yaw)-s*Math.sin(yaw))
  const state=[x,z,yaw,pitch,lookout,topView,tilted,innerWidth,innerHeight].join(',')
  if(phase!=='playing'&&(topView||(!f&&!s))&&state===previousFrame){requestAnimationFrame(frame);return}
@@ -1150,7 +1229,16 @@ function frame(now){
  }
  map.fillStyle='white';map.textAlign='center';map.font='10px sans-serif'
  for(const [name,u,v] of [['操場',-30,9],['校門',2,62],['信義樓',4,-30],['仁愛樓',55,5],['圖書館',33,-16],['北 ↑',68,-54]])map.fillText(name,u,v)
- game.update(dt,{x,z});game.drawMap(map)
+ if(!multiplayer.connected)game.update(dt,{x,z})
+ else{
+  multiplayer.setPosition(x,z)
+  if(multiplayer.host){
+   const networkPlayers=multiplayer.players.map(player=>player.id===multiplayer.id?{...player,x,z}:player)
+   if(!networkPlayers.some(player=>player.id===multiplayer.id))networkPlayers.push({id:multiplayer.id,name:playerNameInput.value.trim()||'房主',slot:1,x,z})
+   game.update(dt,networkPlayers)
+  }
+ }
+ game.drawMap(map);updateRemoteAvatars(game.state().players)
  map.translate(x,z);map.rotate(-yaw);map.beginPath();map.moveTo(0,-8);map.lineTo(-5,5);map.lineTo(5,5);map.closePath();map.fillStyle='#ffda55';map.fill()
  r.render(scene,topView?overhead:cam)
  if(r.shadowMap.autoUpdate)r.shadowMap.autoUpdate=false
