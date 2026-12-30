@@ -8,6 +8,5 @@
 
 ## GitHub 倉庫與登入
 
-- 狀態：使用者已登入 GitHub，並已建立 [公開遊戲倉庫](https://github.com/310182-sketch/ccsh-instructor-escape)、設定本機遠端及 Pages 的 GitHub Actions 來源。這次 `git push origin main` 卡在 Git Credential Manager 認證；關閉互動提示後確認本機沒有可用的 GitHub 使用者名稱／憑證。提交 `68d4e37` 已留在本機 `main`，尚未推到遠端。
-- 建議：在此電腦使用 Git Credential Manager 登入有該倉庫寫入權限的 GitHub 帳號，再執行 `git push origin main` 並驗證 Actions 與 Pages；不把任何憑證寫進專案。
-- 不受阻的工作：繼續完成本機遊戲、測試、知識紀錄與提交。
+- 狀態：Git Credential Manager 登入完成；雙人連線提交 `d4c064e` 已推送至 [公開遊戲倉庫](https://github.com/310182-sketch/ccsh-instructor-escape)，遠端 `main` 與本機一致。GitHub Pages Actions 正在執行。
+- 後續：若之後更換電腦或 GitHub 帳號，重新用 Git Credential Manager 登入；不要把任何憑證寫進專案。

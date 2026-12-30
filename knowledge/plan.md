@@ -17,7 +17,7 @@
 
 - 已唯讀檢查原始 ZIP，並展開到獨立專案資料夾，保留 ZIP 原檔。
 - 原專案已有校園場景、移動、碰撞、小地圖、手機方向按鈕與 Pages 工作流程；原版仍是漫遊，不是已完成的遊戲。
-- 本機 Git 倉庫已連接公開的 [遊戲倉庫](https://github.com/310182-sketch/ccsh-instructor-escape)，GitHub Actions 已通過並發布[線上遊戲](https://310182-sketch.github.io/ccsh-instructor-escape/)。
+- 本機 Git 倉庫已連接公開的 [遊戲倉庫](https://github.com/310182-sketch/ccsh-instructor-escape)，GitHub Pages 已發布單人版；雙人連線提交 `d4c064e` 已推送，對應 Actions 建置正在執行。
 - 單人原型、手機小地圖與快跑操作已完成，原始測試與遊戲流程測試通過。雙人房間與同步程式已實作，Neon/Vercel 的實際部署驗證待設定外部專案與連線字串。
 
 ## 路線圖
