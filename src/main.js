@@ -8,13 +8,16 @@ onresize=resize;resize()
 import {daylight,surfaces} from './finishes.js'
 daylight(scene,r)
 const finish=surfaces()
-const batches=new Map(),walls=[],cube=new T.BoxGeometry()
+const batches=new Map(),walls=[],sightObstacles=[],cube=new T.BoxGeometry()
 function box(x,y,z,w,h,d,color,g=cube){
  if(g===cube)g=finish.kind(color,w,h,d,cube)
  if(!batches.has(g))batches.set(g,[])
  batches.get(g).push([new T.Matrix4().makeScale(w,h,d).setPosition(x,y,z),new T.Color(color)])
 }
-function block(x,z,w,d){walls.push([x,z,w/2+.34,d/2+.34])}
+function block(x,z,w,d,height=Infinity){
+ walls.push([x,z,w/2+.34,d/2+.34])
+ sightObstacles.push([x,z,w/2,d/2,false,height])
+}
 function label(text,x,y,z,width){
  const c=document.createElement('canvas');c.width=1024;c.height=128
  const a=c.getContext('2d');a.fillStyle='#254741';a.fillRect(0,0,1024,128);a.fillStyle='#fff5cd';a.font='bold 83px sans-serif';a.textAlign='center';a.fillText(text,512,94,985)
@@ -769,6 +772,7 @@ function localBox(u,y,v,w,h,d,color,tilt=0){
 function localBlock(u,v,w,d){
  const [x,z]=localPoint(u,v)
  walls.push([x,z,w/2+.34,d/2+.34,true])
+ sightObstacles.push([x,z,w/2,d/2,true,Infinity])
 }
 function localStep(v,w,d,h,color){
  localBox(0,h/2,v,w,h,d,color)
@@ -874,12 +878,12 @@ for(let j=0;j<21;j++)box(40.88,3.28,-16.35+j*.435,4.07,.16,.105,0x795b3b)
 for(const z of [-14,-10]){
  box(42.12,.47,z,.57,.12,2.84,wood)
  for(const side of [-1,1])box(42.12,.21,z+side*1.1,.41,.42,.24,metal)
- block(42.12,z,.57,2.84)
+ block(42.12,z,.57,2.84,.53)
 }
 for(const x of [-18,-4,16,29]){
  box(x,.55,-24.8,2.5,1.1,1.25,light)
  box(x,1.34,-24.8,2.35,.49,1.13,0x538235)
- block(x,-24.8,2.5,1.25)
+ block(x,-24.8,2.5,1.25,1.1)
 }
 let seed=31
 function rand(){return (seed=seed*16807%2147483647)/2147483647}
@@ -1077,6 +1081,24 @@ el.onlostpointercapture=()=>drag=null
 el.onpointermove=e=>{if(drag&&!topView){
  yaw-=(e.clientX-drag[0])*.005;pitch=T.MathUtils.clamp(pitch-(e.clientY-drag[1])*.005,-1.3,1.3);drag=[e.clientX,e.clientY]}}
 function free(u,v){return Math.abs(u)<98&&v>-79&&v<81&&!walls.some(([i,j,w,d,diag])=>diag?Math.abs((u-i+v-j)*L)<w&&Math.abs((v-j-u+i)*L)<d:Math.abs(u-i)<w&&Math.abs(v-j)<d)}
+// Visibility uses the actual obstacle footprint and eye height, not the wider
+// movement collision buffer. Low seating and planters can be seen over.
+function visible(x0,z0,x1,z1){
+ const y0=elevation(x0,z0)+1.7,y1=elevation(x1,z1)+1.65
+ return !sightObstacles.some(([cx,cz,w,d,diag,height])=>{
+  let ax=x0-cx,az=z0-cz,bx=x1-cx,bz=z1-cz
+  if(diag){[ax,az]=[(ax+az)*L,(az-ax)*L];[bx,bz]=[(bx+bz)*L,(bz-bx)*L]}
+  let enter=0,exit=1
+  for(const [start,delta,half] of [[ax,bx-ax,w],[az,bz-az,d]]){
+   if(Math.abs(delta)<1e-9){if(Math.abs(start)>half)return false;continue}
+   let a=(-half-start)/delta,b=(half-start)/delta
+   if(a>b)[a,b]=[b,a]
+   enter=Math.max(enter,a);exit=Math.min(exit,b)
+   if(enter>exit)return false
+  }
+  return enter<1&&exit>0&&Math.min(y0+(y1-y0)*enter,y0+(y1-y0)*exit)<=height
+ })
+}
 const gameProgress=document.querySelector('#game-progress'),gameAlert=document.querySelector('#game-alert'),gameObjective=document.querySelector('#game-objective'),gamePlayers=document.querySelector('#game-players')
 const gameOverlay=document.querySelector('#game-overlay'),gameOverlayTitle=document.querySelector('#game-overlay-title'),gameOverlayMessage=document.querySelector('#game-overlay-message'),gameAction=document.querySelector('#game-action')
 const roomStatus=document.querySelector('#room-status'),roomCodeInput=document.querySelector('#room-code'),playerNameInput=document.querySelector('#player-name')
@@ -1112,7 +1134,7 @@ const multiplayer=createMultiplayer({
  },
  onError:error=>{roomStatus.textContent=`連線中斷：${error.message}。正在重試。`}
 })
-const game=createGame({scene,free,elevation,gate,
+const game=createGame({scene,free,visible,elevation,gate,
  playerId:multiplayer.id,
  onChange:state=>{
   gameProgress.textContent=state.count+' / 3'
@@ -1181,7 +1203,7 @@ if(typeof __CCSH_TEST__ !== 'undefined' && __CCSH_TEST__){
   setPlayer:(u,v)=>{x=u;z=v;lookout=0},
   setInstructor:game.setInstructor,setCollected:game.setCollected,
   update:(dt,players)=>game.update(dt,players||{x,z}),getItems:()=>game.state().items,
-  isFree:free
+  isFree:free,canSee:visible
  }
 }
 let last=performance.now(),previousFrame

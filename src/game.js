@@ -78,10 +78,10 @@ function clearLine(free, x0,z0,x1,z1) {
 }
 
 // Find a short walkable path around walls instead of pushing indefinitely into them.
-function findPath(free, fromX,fromZ,toX,toZ) {
+function findPath(free, fromX,fromZ,toX,toZ,step=2) {
   if(!free(toX,toZ))return []
   if(clearLine(free,fromX,fromZ,toX,toZ))return [[toX,toZ]]
-  const step=2,minX=-98,minZ=-78,cols=99,rows=80
+  const minX=-98,minZ=-78,cols=Math.floor(196/step)+1,rows=Math.floor(158/step)+1
   const point=(c,r)=>[minX+c*step,minZ+r*step]
   const inside=(c,r)=>c>=0&&r>=0&&c<cols&&r<rows
   const near=(x,z)=>{
@@ -109,7 +109,7 @@ function findPath(free, fromX,fromZ,toX,toZ) {
   const heuristic=(c,r)=>Math.hypot(c-goal[0],r-goal[1])
   push({id:startId,f:heuristic(...start)})
   let visited=0
-  while(heap.length&&visited++<5000) {
+  while(heap.length&&visited++<(step<2?18000:5000)) {
     const cur=pop(),key=cur.id
     if(closed[key])continue
     if(key===goalId) {
@@ -133,7 +133,14 @@ function findPath(free, fromX,fromZ,toX,toZ) {
   return []
 }
 
-export function createGame({scene,free,elevation,gate,onChange,onEnd,playerId='local'}) {
+function route(free,fromX,fromZ,toX,toZ){
+  let path=findPath(free,fromX,fromZ,toX,toZ)
+  // Narrow passages can fall between nodes of the coarse grid.
+  if(!path.length)path=findPath(free,fromX,fromZ,toX,toZ,1)
+  return path
+}
+
+export function createGame({scene,free,visible=(x0,z0,x1,z1)=>clearLine(free,x0,z0,x1,z1),elevation,gate,onChange,onEnd,playerId='local'}) {
   const instructor=createInstructor();scene.add(instructor.group)
   const items=landmarks.map(spec=>({...spec,...createItem(),collected:false}))
   for(const item of items){scene.add(item.group);item.group.position.set(item.x,elevation(item.x,item.z),item.z)}
@@ -141,7 +148,7 @@ export function createGame({scene,free,elevation,gate,onChange,onEnd,playerId='l
   exit.rotation.x=Math.PI/2;exit.position.set(gate,.08,75);scene.add(exit)
   let phase='idle',mode='patrol',count=0,px=gate,pz=77,guardX=10,guardZ=17,heading=0
   let players=[{id:playerId,name:'玩家 1',slot:1,x:px,z:pz,caught:false}],caughtPlayers=new Set()
-  let waypoint=1,path=[],pathTimer=0,lostTime=0,investigateTime=0,searchTime=0,searchStep=0,searchLegTime=0,lastSeen=null,lastSeenVelocity=[0,0],visibleSample=null,lastNoiseTime=-Infinity,elapsed=0
+  let waypoint=1,path=[],pathTimer=0,lostTime=0,investigateTime=0,searchTime=0,searchStep=0,searchLegTime=0,lastSeen=null,lastSeenVelocity=[0,0],visibleSample=null,lastNoiseTime=-Infinity,elapsed=0,failedRoutes=0,failedMode=''
   let lastSignature=''
   function notify(){
     const s=state(),signature=[s.phase,s.mode,s.count,s.players.map(player=>`${player.id}:${player.caught}`).join('|')].join(',')
@@ -156,7 +163,7 @@ export function createGame({scene,free,elevation,gate,onChange,onEnd,playerId='l
     phase='playing';mode='patrol';count=0;px=gate;pz=77;caughtPlayers=new Set()
     players=[{id:playerId,name:'玩家 1',slot:1,x:px,z:pz,caught:false}]
     guardX=patrol[0][0];guardZ=patrol[0][1];heading=-Math.PI/2;waypoint=1
-    path=[];pathTimer=0;lostTime=0;investigateTime=0;searchTime=0;searchStep=0;searchLegTime=0;lastSeen=null;lastSeenVelocity=[0,0];visibleSample=null;lastNoiseTime=-Infinity;elapsed=0
+    path=[];pathTimer=0;lostTime=0;investigateTime=0;searchTime=0;searchStep=0;searchLegTime=0;lastSeen=null;lastSeenVelocity=[0,0];visibleSample=null;lastNoiseTime=-Infinity;elapsed=0;failedRoutes=0;failedMode=''
     for(const item of items){item.collected=false;item.group.visible=true}
     instructor.group.visible=true;exit.visible=false
     instructor.group.position.set(guardX,elevation(guardX,guardZ),guardZ);instructor.group.rotation.y=heading
@@ -183,7 +190,7 @@ export function createGame({scene,free,elevation,gate,onChange,onEnd,playerId='l
     const spotted=activePlayers.map(value=>{
       const dx=value.x-guardX,dz=value.z-guardZ,dist=Math.hypot(dx,dz)
       const dot=dist?(dx*Math.sin(heading)+dz*Math.cos(heading))/dist:1
-      return {value,dist,seen:dist<16&&dot>=Math.cos(Math.PI/4)&&clearLine(free,guardX,guardZ,value.x,value.z)}
+      return {value,dist,seen:dist<16&&dot>=Math.cos(Math.PI/4)&&visible(guardX,guardZ,value.x,value.z)}
     }).filter(value=>value.seen).sort((a,b)=>a.dist-b.dist)[0]
     const seen=Boolean(spotted)
     if(seen){
@@ -232,11 +239,19 @@ export function createGame({scene,free,elevation,gate,onChange,onEnd,playerId='l
     const chaseLookahead=seen&&velocitySpeed?Math.min(.45,4.5/velocitySpeed):0
     let target=mode==='chase'&&lastSeen?[lastSeen[0]+lastSeenVelocity[0]*chaseLookahead,lastSeen[1]+lastSeenVelocity[1]*chaseLookahead]:mode==='investigate'&&lastSeen?lastSeen:mode==='search'&&lastSeen?[lastSeen[0]+offset[0],lastSeen[1]+offset[1]]:patrol[waypoint]
     if(mode==='chase'&&lastSeen&&(!free(...target)||!clearLine(free,lastSeen[0],lastSeen[1],target[0],target[1])))target=lastSeen
-    if(mode==='patrol'&&Math.hypot(guardX-target[0],guardZ-target[1])<1){waypoint=(waypoint+1)%patrol.length;path=[];pathTimer=0}
+    if(mode==='patrol'&&Math.hypot(guardX-target[0],guardZ-target[1])<1){waypoint=(waypoint+1)%patrol.length;target=patrol[waypoint];path=[];pathTimer=0}
     pathTimer-=dt
     if(pathTimer<=0){
-      path=findPath(free,guardX,guardZ,target[0],target[1])
-      if(!path.length&&mode==='chase'&&lastSeen)path=findPath(free,guardX,guardZ,lastSeen[0],lastSeen[1])
+      if(failedMode!==mode){failedMode=mode;failedRoutes=0}
+      path=route(free,guardX,guardZ,target[0],target[1])
+      if(!path.length&&mode==='chase'&&lastSeen)path=route(free,guardX,guardZ,lastSeen[0],lastSeen[1])
+      if(path.length)failedRoutes=0
+      else {
+        failedRoutes++
+        if(mode==='search'){searchStep=(searchStep+1)%searchOffsets.length;searchLegTime=0}
+        else if(mode==='investigate'&&failedRoutes>=2){mode='search';searchTime=0;searchStep=1;searchLegTime=0;failedRoutes=0;notify()}
+        else if(mode==='patrol'&&failedRoutes>=2){waypoint=(waypoint+1)%patrol.length;failedRoutes=0}
+      }
       pathTimer=mode==='chase'?.6:mode==='search'||mode==='investigate'?.85:2
     }
     let budget=dt*(mode==='chase'?6.2:mode==='search'||mode==='investigate'?3:2.5)
