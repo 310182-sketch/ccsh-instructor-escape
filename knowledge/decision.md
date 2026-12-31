@@ -2,10 +2,10 @@
 
 ## Vercel 與 Neon 多人部署
 
-- 狀態：雙人房間 API、同步邏輯、Vercel 部署設定與輪詢競態保護已準備好，Vercel 工作區也已登入。Vercel 的 GitHub App 安裝頁使用 `yoursugargrandpa` 帳戶，但原始倉庫屬於 `310182-sketch`；將權限限縮為特定倉庫後，清單找不到該 repo。尚無 Vercel 專案或 Neon 資料庫，`DATABASE_URL` 與 `NEON_API_KEY` 也未設定。
-- 建議：由 `310182-sketch` 倉庫擁有者登入 GitHub，將 Vercel App 安裝權限限縮到 `ccsh-instructor-escape`，再從 Vercel 匯入原始倉庫。避免改選「全部倉庫」或建立不同步的私人副本。之後在 Neon 建立 PostgreSQL 資料庫，把連線字串透過 Vercel 環境變數設成 `DATABASE_URL`（Preview 與 Production），再部署。部署後由兩個瀏覽器驗證建房、加入、位置及狀態同步、離線重連、房主交接與資料庫錯誤提示。
-- 需使用者提供的條件：完成 `310182-sketch` 帳戶對 Vercel GitHub App 的特定倉庫授權；如該帳戶無法授權，需決定是否改用私人副本。既定的 Vercel + Neon 架構不需改變。
-- 推薦操作：登入後執行 `vercel link` 連接專案，使用 `vercel env add DATABASE_URL` 設定 Preview 與 Production，再執行 `vercel --prod`。API 首次請求會初始化資料表。
+- 狀態：雙人房間 API、同步邏輯、Vercel 部署設定與輪詢競態保護已準備好。Vercel 網頁已登入，但 GitHub App 安裝頁使用 `yoursugargrandpa` 帳戶，原始倉庫屬於 `310182-sketch`；限縮為特定倉庫後找不到目標 repo。Vercel CLI 另行檢查為未登入。尚無 Vercel 專案或 Neon 資料庫，`DATABASE_URL` 與 `NEON_API_KEY` 也未設定。`vercel.com/new` 可從本機資料夾建立專案；已由最新推送提交產生不含 `.git` 的 49 檔部署資料夾（874 KB），位於 `C:\Users\USER\Documents\Codex\2026-12-31\https-github-com-310182-sketch-ccsh\work\vercel-upload-787b51e`。瀏覽器自動化無法填入此資料夾，檔案欄位仍為空，沒有檔案送出或建立專案。
+- 建議：目前先由使用者在已登入的 Vercel「New Project」頁面手動選取上述部署資料夾，建立本機來源專案；這不會連接 GitHub 自動部署。之後在 Neon 建立 PostgreSQL 資料庫，把連線字串透過 Vercel 環境變數設成 `DATABASE_URL`（Preview 與 Production），再部署。若要讓每次推送自動部署，請 `310182-sketch` 倉庫擁有者將 Vercel App 權限限縮至 `ccsh-instructor-escape` 後連接原始 repo；不要選「全部倉庫」或建立不同步的私人副本。部署後由兩個瀏覽器驗證建房、加入、位置及狀態同步、離線重連、房主交接與資料庫錯誤提示。
+- 需使用者處理的條件：在 Vercel 頁面手動選取本機部署資料夾；如需 GitHub 自動部署，再由 `310182-sketch` 倉庫擁有者授權該 repo。既定的 Vercel + Neon 架構不需改變。
+- 推薦操作：完成資料夾部署後，在 Neon 建立資料庫並於 Vercel 專案設定 `DATABASE_URL`（Preview 與 Production）；API 首次請求會初始化資料表。未來若使用 CLI，先執行 `vercel whoami` 確認 CLI 已登入；Vercel 網頁登入不會同步成 CLI 登入狀態。
 - 已完成且不受阻的工作：雙人前端、房間 API、資料表定義、單人 fallback、輪詢錯誤處理、自動化測試、建置設定與經驗回流。
 
 ## GitHub 倉庫與登入
