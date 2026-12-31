@@ -7,6 +7,7 @@ const landmarks = [
   {name:'圖書館前', x:25, z:-10}
 ]
 const patrol = [[10,17],[-12,15],[-21,0],[5,-13],[23,4]]
+const searchOffsets = [[0,0],[0,3.5],[3.5,3.5],[3.5,0],[3.5,-3.5],[0,-3.5],[-3.5,-3.5],[-3.5,0],[-3.5,3.5]]
 
 function box(parent, material, w, h, d, x, y, z) {
   const part = new T.Mesh(new T.BoxGeometry(w,h,d), material)
@@ -68,7 +69,7 @@ function createItem() {
 
 // Sample exactly the existing walking collision map, including diagonal walls.
 function clearLine(free, x0,z0,x1,z1) {
-  const steps=Math.ceil(Math.hypot(x1-x0,z1-z0)/.4)
+  const steps=Math.ceil(Math.hypot(x1-x0,z1-z0)/.2)
   for(let i=1;i<steps;i++) {
     const t=i/steps
     if(!free(x0+(x1-x0)*t,z0+(z1-z0)*t))return false
@@ -78,6 +79,7 @@ function clearLine(free, x0,z0,x1,z1) {
 
 // Find a short walkable path around walls instead of pushing indefinitely into them.
 function findPath(free, fromX,fromZ,toX,toZ) {
+  if(!free(toX,toZ))return []
   if(clearLine(free,fromX,fromZ,toX,toZ))return [[toX,toZ]]
   const step=2,minX=-98,minZ=-78,cols=99,rows=80
   const point=(c,r)=>[minX+c*step,minZ+r*step]
@@ -139,7 +141,7 @@ export function createGame({scene,free,elevation,gate,onChange,onEnd,playerId='l
   exit.rotation.x=Math.PI/2;exit.position.set(gate,.08,75);scene.add(exit)
   let phase='idle',mode='patrol',count=0,px=gate,pz=77,guardX=10,guardZ=17,heading=0
   let players=[{id:playerId,name:'玩家 1',slot:1,x:px,z:pz,caught:false}],caughtPlayers=new Set()
-  let waypoint=1,path=[],pathTimer=0,lostTime=0,searchTime=0,lastSeen=null,elapsed=0
+  let waypoint=1,path=[],pathTimer=0,lostTime=0,investigateTime=0,searchTime=0,searchStep=0,searchLegTime=0,lastSeen=null,lastSeenVelocity=[0,0],visibleSample=null,lastNoiseTime=-Infinity,elapsed=0
   let lastSignature=''
   function notify(){
     const s=state(),signature=[s.phase,s.mode,s.count,s.players.map(player=>`${player.id}:${player.caught}`).join('|')].join(',')
@@ -154,17 +156,17 @@ export function createGame({scene,free,elevation,gate,onChange,onEnd,playerId='l
     phase='playing';mode='patrol';count=0;px=gate;pz=77;caughtPlayers=new Set()
     players=[{id:playerId,name:'玩家 1',slot:1,x:px,z:pz,caught:false}]
     guardX=patrol[0][0];guardZ=patrol[0][1];heading=-Math.PI/2;waypoint=1
-    path=[];pathTimer=0;lostTime=0;searchTime=0;lastSeen=null;elapsed=0
+    path=[];pathTimer=0;lostTime=0;investigateTime=0;searchTime=0;searchStep=0;searchLegTime=0;lastSeen=null;lastSeenVelocity=[0,0];visibleSample=null;lastNoiseTime=-Infinity;elapsed=0
     for(const item of items){item.collected=false;item.group.visible=true}
     instructor.group.visible=true;exit.visible=false
     instructor.group.position.set(guardX,elevation(guardX,guardZ),guardZ);instructor.group.rotation.y=heading
     lastSignature='';notify()
   }
   function update(dt,player){
-    const incoming=Array.isArray(player)?player:[{id:playerId,x:player.x,z:player.z}]
+    const incoming=Array.isArray(player)?player:[{id:playerId,...player}]
     players=incoming.map((value,index)=>({
       id:String(value.id||`player-${index+1}`),name:String(value.name||`玩家 ${index+1}`),slot:Number(value.slot||index+1),floor:Number(value.floor)||0,
-      x:Number(value.x)||0,z:Number(value.z)||0,caught:Boolean(value.caught)||caughtPlayers.has(String(value.id||`player-${index+1}`))
+      x:Number(value.x)||0,z:Number(value.z)||0,running:Boolean(value.running),caught:Boolean(value.caught)||caughtPlayers.has(String(value.id||`player-${index+1}`))
     }))
     for(const value of players)if(value.caught)caughtPlayers.add(value.id)
     const local=players.find(value=>value.id===playerId)||players[0]
@@ -186,22 +188,58 @@ export function createGame({scene,free,elevation,gate,onChange,onEnd,playerId='l
     const seen=Boolean(spotted)
     if(seen){
       if(mode!=='chase'){mode='chase';path=[];pathTimer=0;notify()}
-      lostTime=0;lastSeen=[spotted.value.x,spotted.value.z]
+      lostTime=0
+      const player=spotted.value
+      if(visibleSample&&visibleSample.id===player.id){
+        const sampleTime=elapsed-visibleSample.time
+        if(sampleTime>=.08&&sampleTime<=2.5){
+          let vx=(player.x-visibleSample.x)/sampleTime,vz=(player.z-visibleSample.z)/sampleTime
+          const speed=Math.hypot(vx,vz)
+          if(speed>11){vx*=11/speed;vz*=11/speed}
+          lastSeenVelocity=[lastSeenVelocity[0]*.35+vx*.65,lastSeenVelocity[1]*.35+vz*.65]
+          visibleSample={id:player.id,x:player.x,z:player.z,time:elapsed}
+        } else if(sampleTime>2.5){
+          lastSeenVelocity=[0,0];visibleSample={id:player.id,x:player.x,z:player.z,time:elapsed}
+        }
+      } else {lastSeenVelocity=[0,0];visibleSample={id:player.id,x:player.x,z:player.z,time:elapsed}}
+      lastSeen=[player.x,player.z]
     } else if(mode==='chase'){
       lostTime+=dt
-      if(lostTime>3){mode='search';searchTime=0;path=[];pathTimer=0;notify()}
-    } else if(mode==='search'){
+      if(lostTime>3){mode='investigate';investigateTime=0;lastSeenVelocity=[0,0];visibleSample=null;path=[];pathTimer=0;notify()}
+    } else {
+      visibleSample=null
+      // Sound gives a periodic location, not continuous knowledge of the player.
+      const heard=activePlayers.filter(value=>value.running&&Math.hypot(value.x-guardX,value.z-guardZ)<10).sort((a,b)=>Math.hypot(a.x-guardX,a.z-guardZ)-Math.hypot(b.x-guardX,b.z-guardZ))[0]
+      if(heard&&elapsed-lastNoiseTime>=1.5){
+        lastNoiseTime=elapsed;lastSeen=[heard.x,heard.z];mode='investigate';investigateTime=0;path=[];pathTimer=0;notify()
+      } else if(mode==='investigate'){
+        investigateTime+=dt
+        if(Math.hypot(guardX-lastSeen[0],guardZ-lastSeen[1])<1.2||investigateTime>12){
+          mode='search';searchTime=0;searchStep=0;searchLegTime=0;path=[];pathTimer=0;notify()
+        }
+      } else if(mode==='search'){
       searchTime+=dt
-      if(searchTime>4){mode='patrol';path=[];pathTimer=0;lastSeen=null;notify()}
+      searchLegTime+=dt
+      const [ox,oz]=searchOffsets[searchStep]
+      if(Math.hypot(guardX-(lastSeen[0]+ox),guardZ-(lastSeen[1]+oz))<1||searchLegTime>2.5){
+        searchStep=(searchStep+1)%searchOffsets.length;searchLegTime=0;path=[];pathTimer=0
+      }
+      if(searchTime>9){mode='patrol';path=[];pathTimer=0;lastSeen=null;notify()}
+      }
     }
-    const target=mode==='chase'&&lastSeen?lastSeen:mode==='search'&&lastSeen?lastSeen:patrol[waypoint]
+    const offset=searchOffsets[searchStep]
+    const velocitySpeed=Math.hypot(lastSeenVelocity[0],lastSeenVelocity[1])
+    const chaseLookahead=seen&&velocitySpeed?Math.min(.45,4.5/velocitySpeed):0
+    let target=mode==='chase'&&lastSeen?[lastSeen[0]+lastSeenVelocity[0]*chaseLookahead,lastSeen[1]+lastSeenVelocity[1]*chaseLookahead]:mode==='investigate'&&lastSeen?lastSeen:mode==='search'&&lastSeen?[lastSeen[0]+offset[0],lastSeen[1]+offset[1]]:patrol[waypoint]
+    if(mode==='chase'&&lastSeen&&(!free(...target)||!clearLine(free,lastSeen[0],lastSeen[1],target[0],target[1])))target=lastSeen
     if(mode==='patrol'&&Math.hypot(guardX-target[0],guardZ-target[1])<1){waypoint=(waypoint+1)%patrol.length;path=[];pathTimer=0}
     pathTimer-=dt
     if(pathTimer<=0){
-      const destination=mode==='patrol'?patrol[waypoint]:lastSeen||patrol[waypoint]
-      path=findPath(free,guardX,guardZ,destination[0],destination[1]);pathTimer=mode==='chase'?.6:2
+      path=findPath(free,guardX,guardZ,target[0],target[1])
+      if(!path.length&&mode==='chase'&&lastSeen)path=findPath(free,guardX,guardZ,lastSeen[0],lastSeen[1])
+      pathTimer=mode==='chase'?.6:mode==='search'||mode==='investigate'?.85:2
     }
-    let budget=dt*(mode==='chase'?6.2:mode==='search'?3:2.5)
+    let budget=dt*(mode==='chase'?6.2:mode==='search'||mode==='investigate'?3:2.5)
     while(budget>0&&path.length){
       const [tx,tz]=path[0],mx=tx-guardX,mz=tz-guardZ,d=Math.hypot(mx,mz)
       if(d<.01){path.shift();continue}
@@ -216,7 +254,7 @@ export function createGame({scene,free,elevation,gate,onChange,onEnd,playerId='l
     instructor.leftArm.rotation.x=Math.sin(elapsed*8)*.25
     instructor.rightArm.rotation.x=-instructor.leftArm.rotation.x
     let caught=false
-    for(const value of activePlayers)if(Math.hypot(value.x-guardX,value.z-guardZ)<1.25){value.caught=true;caughtPlayers.add(value.id);caught=true}
+    for(const value of activePlayers)if(Math.hypot(value.x-guardX,value.z-guardZ)<1.25&&clearLine(free,guardX,guardZ,value.x,value.z)){value.caught=true;caughtPlayers.add(value.id);caught=true}
     if(caught){notify();if(players.every(value=>value.caught)){end('lost');return}}
   }
   function applySnapshot(snapshot){

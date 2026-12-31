@@ -1116,7 +1116,7 @@ const game=createGame({scene,free,elevation,gate,
  playerId:multiplayer.id,
  onChange:state=>{
   gameProgress.textContent=state.count+' / 3'
-  gameAlert.textContent=state.mode==='chase'?'教官追來了！':state.mode==='search'?'教官正在找你':'巡邏中'
+  gameAlert.textContent=state.mode==='chase'?'教官追來了！':state.mode==='investigate'?'教官正在查看':state.mode==='search'?'教官正在找你':'巡邏中'
   const self=state.players.find(value=>value.id===multiplayer.id)
   gameObjective.textContent=self?.caught?'你被教官抓到了，隊友仍可繼續！':state.count===3?'物品收集完成，回校門！':'收集三個物品，然後回到校門。'
  },
@@ -1195,6 +1195,7 @@ function frame(now){
  const state=[x,z,yaw,pitch,lookout,topView,tilted,innerWidth,innerHeight].join(',')
  if(phase!=='playing'&&(topView||(!f&&!s))&&state===previousFrame){requestAnimationFrame(frame);return}
  previousFrame=state
+ const previousX=x,previousZ=z
  if(!topView){if(free(x+dx,z))x+=dx;if(free(x,z+dz))z+=dz
  if(f||s)lookout=0;cam.position.set(x,lookout||1.65+elevation(x,z),z);cam.rotation.set(pitch,yaw,0,'YXZ')}
  else{
@@ -1229,7 +1230,7 @@ function frame(now){
  }
  map.fillStyle='white';map.textAlign='center';map.font='10px sans-serif'
  for(const [name,u,v] of [['操場',-30,9],['校門',2,62],['信義樓',4,-30],['仁愛樓',55,5],['圖書館',33,-16],['北 ↑',68,-54]])map.fillText(name,u,v)
- if(!multiplayer.connected)game.update(dt,{x,z})
+ if(!multiplayer.connected)game.update(dt,{x,z,running:dt>0&&Math.hypot(x-previousX,z-previousZ)/dt>6})
  else{
   multiplayer.setPosition(x,z)
   if(multiplayer.host){
