@@ -10,5 +10,5 @@
 
 ## GitHub 倉庫與登入
 
-- 歷史紀錄：雙人原型與前期經驗紀錄曾推送至[公開遊戲倉庫](https://github.com/310182-sketch/ccsh-instructor-escape)，GitHub Pages 的 Actions 建置及靜態部署成功。Pages 無法執行 Vercel 房間 API。這次 `main` 已同步至 `1fe5658`。
+- 歷史紀錄：雙人原型與前期經驗紀錄曾推送至[公開遊戲倉庫](https://github.com/310182-sketch/ccsh-instructor-escape)，GitHub Pages 的 Actions 建置及靜態部署成功。Pages 無法執行 Vercel 房間 API；後續更新持續推送至 `main`。
 - 後續：若更換電腦或 GitHub 帳號，重新用 Git Credential Manager 登入；不要把任何憑證寫進專案。
