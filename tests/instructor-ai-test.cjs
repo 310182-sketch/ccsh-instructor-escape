@@ -10,8 +10,8 @@ loaded.filename = loaded.id
 loaded.paths = module.paths
 loaded._compile(source, loaded.filename)
 const {createGame} = loaded.exports
-function makeGame(free=()=>true) {
-  const game=createGame({scene:new THREE.Scene(),free,elevation:()=>0,gate:0,onChange:()=>{},onEnd:()=>{}})
+function makeGame(free=()=>true,options={}) {
+  const game=createGame({scene:new THREE.Scene(),free,elevation:()=>0,gate:0,onChange:()=>{},onEnd:()=>{},random:()=>0,...options})
   game.start()
   return game
 }
@@ -90,6 +90,32 @@ for(let i=0;i<400;i++) {
 }
 assert.ok(visitedNoise,'guard must reach the sound location before searching')
 assert.ok(searched&&returned,'guard must search and return to patrol')
+
+// A real scan turns the view while standing still; spotting a player interrupts it.
+const scanGame=makeGame()
+scanGame.setInstructor(0,0,0)
+scanGame.update(.01,{x:0,z:-2,running:true})
+let scanStart
+for(let i=0;i<60;i++){
+  scanGame.update(.075,{x:70,z:70})
+  if(scanGame.state().mode==='search'){scanStart=scanGame.state().instructor;break}
+}
+assert.ok(scanStart,'the instructor should begin searching')
+for(let i=0;i<12;i++)scanGame.update(.075,{x:70,z:70})
+const scanning=scanGame.state().instructor
+assert.ok(Math.hypot(scanning.x-scanStart.x,scanning.z-scanStart.z)<.01,'the guard should stop while looking around')
+assert.ok(Math.abs(scanning.heading-scanStart.heading)>1,'the guard should turn to look around')
+scanGame.update(.01,{x:scanning.x+Math.sin(scanning.heading)*5,z:scanning.z+Math.cos(scanning.heading)*5})
+assert.equal(scanGame.state().mode,'chase','spotting the player must interrupt a scan')
+
+// Both patrol directions visit different neighbours from the same starting point.
+const clockwise=makeGame(()=>true,{random:()=>0})
+const counterclockwise=makeGame(()=>true,{random:()=>.99})
+for(let i=0;i<20;i++){
+  clockwise.update(.075,{x:70,z:70})
+  counterclockwise.update(.075,{x:70,z:70})
+}
+assert.ok(clockwise.state().instructor.x<9&&counterclockwise.state().instructor.x>11,'patrol direction should vary across games')
 
 // Lost sight leads the guard to the actual last sighting before the search.
 const lostGame=makeGame()
