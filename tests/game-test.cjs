@@ -65,17 +65,32 @@ async function start(page) { await page.evaluate(() => document.querySelector('#
     assert.equal((await state(page)).phase, 'playing')
     assert.equal((await state(page)).count, 0)
 
-    // These points are walkable but separated by a building wall.
+    // The movement map blocks the planter; a separate eye-level ray can see over it.
     const wall = await page.evaluate(() => {
       const game = window.__CCSH_TEST_HOOK__
       return [game.isFree(-35, -24), game.isFree(-27, -24), game.isFree(-33.8, -24)]
     })
     assert.deepEqual(wall, [true, true, false])
-    await page.evaluate(() => {
-      const game = window.__CCSH_TEST_HOOK__
-      game.setPlayer(-27, -24); game.setInstructor(-35, -24, Math.PI / 2); game.update(.075)
+    const highWall=await page.evaluate(()=>{
+      const game=window.__CCSH_TEST_HOOK__
+      return game.canSee(-35,-20,-35,-30)
     })
-    assert.equal((await state(page)).mode, 'patrol', 'a wall should block the guard’s sight')
+    assert.equal(highWall,false,'a building should block the guard’s sight')
+
+    // A real low bench blocks walking but does not hide a standing player;
+    // a high building still blocks sight even when an eye ray has no buffer.
+    const visibility = await page.evaluate(() => {
+      const game=window.__CCSH_TEST_HOOK__
+      return {benchBlocked:!game.isFree(42.12,-14),overBench:game.canSee(41,-14,43.2,-14),throughBuilding:game.canSee(-35,-20,-35,-30)}
+    })
+    assert.deepEqual(visibility,{benchBlocked:true,overBench:true,throughBuilding:false})
+    const planter = await page.evaluate(()=>window.__CCSH_TEST_HOOK__.canSee(-18,-26,-18,-23.6))
+    assert.equal(planter,true,'guard should see over a low planter')
+    await page.evaluate(() => {
+      const game=window.__CCSH_TEST_HOOK__
+      game.start();game.setPlayer(43.2,-14);game.setInstructor(41,-14,Math.PI/2);game.update(.01)
+    })
+    assert.equal((await state(page)).mode,'chase','guard should see over the bench')
 
     // Collect all three real pickups and leave through the gate.
     await page.evaluate(() => window.__CCSH_TEST_HOOK__.start())

@@ -39,6 +39,38 @@ for(let i=0;i<220;i++){
 }
 assert.ok(arrived,'guard should walk around the wall to investigate')
 
+// The only passage lies between coarse-grid rows: a finer retry must find it.
+const narrowFree=(x,z)=>!(Math.abs(x)<1&&Math.abs(z)<8&&!(z>.55&&z<1.45))
+const narrowGame=makeGame(narrowFree)
+narrowGame.setInstructor(-5,0,Math.PI)
+narrowGame.update(.01,{x:4,z:0,running:true})
+assert.equal(narrowGame.state().mode,'investigate')
+let crossed=false
+for(let i=0;i<250;i++){
+  narrowGame.update(.075,{x:70,z:70})
+  const guard=narrowGame.state().instructor
+  assert.ok(narrowFree(guard.x,guard.z),'guard cannot move into a wall')
+  if(guard.x>1){crossed=true;break}
+}
+assert.ok(crossed,'guard should find the narrow opening')
+
+// If the last heard position is enclosed, the guard abandons it and searches
+// from the reachable side instead of repeatedly pursuing the same impossible route.
+const enclosedFree=(x,z)=>!(x>1.8&&x<6.2&&z>1.8&&z<6.2&&!(x>2.2&&x<5.8&&z>2.2&&z<5.8))
+const trappedGame=makeGame(enclosedFree)
+trappedGame.setInstructor(0,0,Math.PI)
+trappedGame.update(.01,{x:4,z:4,running:true})
+assert.equal(trappedGame.state().mode,'investigate')
+let searchStarted=false,movedAfterFailure=false,searchStart
+for(let i=0;i<240;i++){
+  trappedGame.update(.075,{x:70,z:70})
+  const state=trappedGame.state(), guard=state.instructor
+  assert.ok(enclosedFree(guard.x,guard.z),'guard cannot cross an enclosing wall')
+  if(state.mode==='search'&&!searchStarted){searchStarted=true;searchStart={...guard}}
+  if(searchStarted&&Math.hypot(guard.x-searchStart.x,guard.z-searchStart.z)>.5){movedAfterFailure=true;break}
+}
+assert.ok(searchStarted&&movedAfterFailure,'guard should search reachable alternatives')
+
 // Running behind the guard is heard; a stationary or distant player is not.
 const noiseGame=makeGame()
 noiseGame.setInstructor(0,0,0)
