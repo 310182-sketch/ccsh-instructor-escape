@@ -13,7 +13,7 @@ export function savePlayerName(value){try{localStorage.setItem(PLAYER_NAME_KEY,S
 
 export function createMultiplayer({onChange,onSnapshot,onError}){
   const id=playerId()
-  let room=null,players=[],timer=0,busy=false,lastPosition={x:0,z:0},getGameState=()=>null
+  let room=null,players=[],timer=0,busySession=null,session=0,lastError='',lastPosition={x:0,z:0},getGameState=()=>null
   function view(){return {id,room,players,host:Boolean(room&&room.hostPlayerId===id),connected:Boolean(room),peerCount:players.length}}
   function changed(){onChange(view())}
   async function request(body){
@@ -27,6 +27,7 @@ export function createMultiplayer({onChange,onSnapshot,onError}){
   }
   async function enter(action,values){
     const result=await request({action,...values})
+    session++;lastError=''
     room={code:result.code,hostPlayerId:result.hostPlayerId,gameState:{phase:'idle'}}
     players=[];changed();startPolling();return room
   }
@@ -36,20 +37,25 @@ export function createMultiplayer({onChange,onSnapshot,onError}){
   function startPolling(stateReader){
     getGameState=stateReader||getGameState
     if(timer)clearInterval(timer)
+    const pollSession=session
     const poll=async()=>{
-      if(!room||busy)return
-      busy=true
+      const current=room
+      if(!current||pollSession!==session||busySession===pollSession)return
+      busySession=pollSession
       try{
-        const data=await request({action:'tick',code:room.code,x:lastPosition.x,z:lastPosition.z,floor:lastPosition.floor,
+        const data=await request({action:'tick',code:current.code,x:lastPosition.x,z:lastPosition.z,floor:lastPosition.floor,
           ...(view().host&&getGameState()?.phase&&getGameState().phase!=='idle'?{gameState:getGameState()}: {})})
-        consume(data)
-      }catch(error){onError?.(error)}finally{busy=false}
+        if(pollSession!==session||room!==current)return
+        lastError='';consume(data)
+      }catch(error){
+        if(pollSession===session&&room===current&&lastError!==error.message){lastError=error.message;onError?.(error)}
+      }finally{if(busySession===pollSession)busySession=null}
     }
     poll();timer=setInterval(poll,650)
   }
   async function leave(){
     if(timer)clearInterval(timer);timer=0
-    const current=room;room=null;players=[];changed()
+    const current=room;session++;lastError='';room=null;players=[];changed()
     if(current)try{await request({action:'leave',code:current.code})}catch(error){onError?.(error)}
   }
   return {id,create,join,leave,setPosition,startPolling,get room(){return room},get players(){return players},get host(){return view().host},get connected(){return Boolean(room)},view}
