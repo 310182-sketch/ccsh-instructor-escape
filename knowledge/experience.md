@@ -62,6 +62,8 @@
 
 - 經驗：Vercel 連接 GitHub 時，App 安裝範圍受安裝帳戶控制；協作者登入自己的帳戶後，可能看不到由另一個帳戶擁有的 repo。選「僅限特定倉庫」能驗證目標是否在範圍內，避免為了匯入而開放所有倉庫。
 - 適用範圍：部署組織或他人帳戶擁有的 GitHub 專案時，先確認 repo owner 和目前 GitHub 登入帳戶一致；若不一致，請擁有者安裝 App 並只授權所需 repo。
+- 經驗：Vercel 顯示「GitHub Installation Completed」只代表 App 安裝已完成，不代表安裝在正確的 GitHub 帳戶或只涵蓋目標 repo。本次設定實際落在 `yoursugargrandpa`，並顯示可讀寫該帳戶全部倉庫；Vercel 匯入頁仍對 `310182-sketch/ccsh-instructor-escape` 顯示無結果。
+- 適用範圍：完成第三方 GitHub App 安裝後，應同時核對 GitHub 安裝擁有者、repo 權限範圍，以及服務端是否搜尋得到目標 repo；不要只依成功頁面判定整合完成。
 
 ## Vercel 網頁、CLI 與本機資料夾部署（2026-12-31）
 
